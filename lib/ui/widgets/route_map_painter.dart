@@ -12,12 +12,14 @@ class FloorTransitionBadge {
     required this.targetFloorId,
     required this.label,
     required this.badgeRect,
+    this.fontSize = 9.5,
   });
 
   final MapNode node;
   final int targetFloorId;
   final String label;
   final Rect badgeRect;
+  final double fontSize;
 }
 
 class _WingGeometry {
@@ -139,12 +141,185 @@ class RouteMapPainter extends CustomPainter {
     );
   }
 
+  static List<({Offset p1, Offset p2})> _routeSegmentsForFloor(
+    NavigationRoute? route,
+    int floorId,
+    Rect fittedRect,
+  ) {
+    if (route == null || route.path.length < 2) return const [];
+    final segments = <({Offset p1, Offset p2})>[];
+    final path = route.path;
+    for (var i = 1; i < path.length; i++) {
+      final prev = path[i - 1];
+      final curr = path[i];
+      if (prev.floorId != floorId || curr.floorId != floorId) continue;
+      segments.add((
+        p1: mapToCanvas(prev, fittedRect),
+        p2: mapToCanvas(curr, fittedRect),
+      ));
+    }
+    return segments;
+  }
+
+  /// Liang-Barsky exact line-segment vs axis-aligned rectangle intersection test.
+  static bool segmentIntersectsRect(Offset p1, Offset p2, Rect rect) {
+    if (rect.contains(p1) || rect.contains(p2)) return true;
+    final dx = p2.dx - p1.dx;
+    final dy = p2.dy - p1.dy;
+    var t0 = 0.0;
+    var t1 = 1.0;
+
+    bool clip(double p, double q) {
+      if (p == 0.0) {
+        return q >= 0.0;
+      }
+      final r = q / p;
+      if (p < 0.0) {
+        if (r > t1) return false;
+        if (r > t0) t0 = r;
+      } else {
+        if (r < t0) return false;
+        if (r < t1) t1 = r;
+      }
+      return true;
+    }
+
+    if (!clip(-dx, p1.dx - rect.left)) return false;
+    if (!clip(dx, rect.right - p1.dx)) return false;
+    if (!clip(-dy, p1.dy - rect.top)) return false;
+    if (!clip(dy, rect.bottom - p1.dy)) return false;
+    return t0 <= t1;
+  }
+
+  static bool rectIntersectsRoute(
+    Rect rect,
+    List<({Offset p1, Offset p2})> routeSegments, {
+    double clearance = 0.0,
+  }) {
+    final testRect = clearance > 0.0 ? rect.inflate(clearance) : rect;
+    for (final seg in routeSegments) {
+      if (segmentIntersectsRect(seg.p1, seg.p2, testRect)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  static Rect _placeLabelAvoidingRoute({
+    required Offset anchor,
+    required Size boxSize,
+    required Size canvasSize,
+    required List<({Offset p1, Offset p2})> routeSegments,
+    required List<Rect> occupiedRects,
+    required double scaleComp,
+    bool preferAbove = true,
+    double baseGap = 11.0,
+  }) {
+    final w = boxSize.width;
+    final h = boxSize.height;
+    final g1 = baseGap * scaleComp;
+    final g2 = (baseGap + 13.0) * scaleComp;
+    final g3 = (baseGap + 27.0) * scaleComp;
+    final margin = 6.0;
+    final maxLeft = math.max(margin, canvasSize.width - w - margin);
+    final maxTop = math.max(margin, canvasSize.height - h - margin);
+
+    final rawCandidates = <({double left, double top, bool isAbove})>[
+      // Tier 1: close around anchor
+      (left: anchor.dx - w / 2, top: anchor.dy - h - g1, isAbove: true),
+      (left: anchor.dx - w / 2, top: anchor.dy + g1, isAbove: false),
+      (left: anchor.dx + g1, top: anchor.dy - h / 2, isAbove: preferAbove),
+      (left: anchor.dx - w - g1, top: anchor.dy - h / 2, isAbove: preferAbove),
+      (left: anchor.dx + g1 * 0.7, top: anchor.dy - h - g1, isAbove: true),
+      (left: anchor.dx - w - g1 * 0.7, top: anchor.dy - h - g1, isAbove: true),
+      (left: anchor.dx + g1 * 0.7, top: anchor.dy + g1, isAbove: false),
+      (left: anchor.dx - w - g1 * 0.7, top: anchor.dy + g1, isAbove: false),
+      // Tier 2: further offset to clear corridors
+      (left: anchor.dx - w / 2, top: anchor.dy - h - g2, isAbove: true),
+      (left: anchor.dx - w / 2, top: anchor.dy + g2, isAbove: false),
+      (left: anchor.dx + g2, top: anchor.dy - h / 2, isAbove: preferAbove),
+      (left: anchor.dx - w - g2, top: anchor.dy - h / 2, isAbove: preferAbove),
+      (left: anchor.dx + g2 * 0.8, top: anchor.dy - h - g2, isAbove: true),
+      (left: anchor.dx - w - g2 * 0.8, top: anchor.dy - h - g2, isAbove: true),
+      (left: anchor.dx + g2 * 0.8, top: anchor.dy + g2, isAbove: false),
+      (left: anchor.dx - w - g2 * 0.8, top: anchor.dy + g2, isAbove: false),
+      // Tier 3: wide escape if anchor is surrounded by route turns
+      (left: anchor.dx - w / 2, top: anchor.dy - h - g3, isAbove: true),
+      (left: anchor.dx - w / 2, top: anchor.dy + g3, isAbove: false),
+      (left: anchor.dx - w - g3, top: anchor.dy - h / 2, isAbove: preferAbove),
+      (left: anchor.dx + g3, top: anchor.dy - h / 2, isAbove: preferAbove),
+    ];
+
+    final routeClearance = 5.0 * scaleComp;
+    final occClearance = 3.0 * scaleComp;
+
+    Rect bestRect = Rect.fromLTWH(
+      (anchor.dx - w / 2).clamp(margin, maxLeft),
+      (anchor.dy - h - g1).clamp(margin, maxTop),
+      w,
+      h,
+    );
+    var bestScore = double.infinity;
+
+    for (final c in rawCandidates) {
+      final rect = Rect.fromLTWH(
+        c.left.clamp(margin, maxLeft),
+        c.top.clamp(margin, maxTop),
+        w,
+        h,
+      );
+
+      var score = 0.0;
+      for (final seg in routeSegments) {
+        if (segmentIntersectsRect(seg.p1, seg.p2, rect)) {
+          score += 10000.0;
+        } else if (segmentIntersectsRect(
+          seg.p1,
+          seg.p2,
+          rect.inflate(routeClearance),
+        )) {
+          score += 2000.0;
+        }
+      }
+
+      for (final occ in occupiedRects) {
+        if (rect.overlaps(occ.inflate(occClearance))) {
+          score += 5000.0;
+        }
+      }
+
+      if (c.isAbove != preferAbove) {
+        score += 12.0;
+      }
+
+      score += (rect.center - anchor).distance * 0.35;
+
+      if (score < bestScore) {
+        bestScore = score;
+        bestRect = rect;
+      }
+    }
+
+    return bestRect;
+  }
+
+  static bool _preferLabelAbove(MapNode node) {
+    for (final wing in _wings) {
+      if (node.block == wing.block) {
+        return node.y <= wing.corF;
+      }
+    }
+    return true;
+  }
+
   static List<FloorTransitionBadge> computeTransitionBadges({
     required Size canvasSize,
     required BuildingData buildingData,
     required int floorId,
     required ui.Image? floorImage,
     required NavigationRoute? activeRoute,
+    double currentScale = 1.0,
+    List<Rect> occupiedRects = const [],
   }) {
     if (activeRoute == null || activeRoute.path.length < 2) {
       return const [];
@@ -155,6 +330,14 @@ class RouteMapPainter extends CustomPainter {
       floorImage,
       floorInfo: buildingData.getFloorInfo(floorId),
     );
+    final isCompact = fittedRect.width < 520;
+    final scaleComp = 1.0 / currentScale.clamp(1.0, 5.0);
+    final routeSegments = _routeSegmentsForFloor(
+      activeRoute,
+      floorId,
+      fittedRect,
+    );
+    final placedOccupied = <Rect>[...occupiedRects];
     final badges = <FloorTransitionBadge>[];
     final path = activeRoute.path;
 
@@ -164,53 +347,72 @@ class RouteMapPainter extends CustomPainter {
       if (curr.floorId != floorId || next.floorId == floorId) continue;
 
       final isUp = next.floorId > curr.floorId;
-      final verb = isUp ? 'Çık' : 'İn';
-      final targetName = buildingData.floorNameFor(next.floorId);
-      final via =
-          (curr.type == NodeType.elevator || next.type == NodeType.elevator)
-              ? 'Asansör'
-              : 'Merdiven';
-      final label = '$via · $targetName $verb';
+      final arrow = isUp ? '↑' : '↓';
+      final targetShort = _shortFloorLabel(next.floorId);
+      final isElevator =
+          curr.type == NodeType.elevator || next.type == NodeType.elevator;
+      final via = isCompact
+          ? (isElevator ? 'AS' : 'M')
+          : (isElevator ? 'Asansör' : 'Merdiven');
+      final label = '$via · $targetShort $arrow';
 
+      final fontSize = (isCompact ? 7.5 : 9.0) * scaleComp;
       final textPainter = TextPainter(
         text: TextSpan(
           text: label,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: AppTheme.fontText,
             fontFamilyFallback: AppTheme.fontFallbacks,
             color: AppColors.navyPrimary,
-            fontSize: 11.0,
-            fontWeight: FontWeight.w600,
+            fontSize: fontSize,
+            fontWeight: FontWeight.w700,
           ),
         ),
         textDirection: TextDirection.ltr,
         maxLines: 1,
       )..layout();
 
-      const padH = 10.0;
-      const padV = 5.0;
+      final padH = (isCompact ? 5.5 : 7.5) * scaleComp;
+      final padV = (isCompact ? 2.2 : 3.2) * scaleComp;
       final badgeW = textPainter.width + padH * 2;
       final badgeH = textPainter.height + padV * 2;
 
       final anchor = mapToCanvas(curr, fittedRect);
-      double left = anchor.dx - badgeW / 2;
-      double top = anchor.dy - badgeH - 14;
-      if (top < 6) top = anchor.dy + 14;
-
-      left = left.clamp(6.0, math.max(6.0, canvasSize.width - badgeW - 6));
-      top = top.clamp(6.0, math.max(6.0, canvasSize.height - badgeH - 6));
+      final badgeRect = _placeLabelAvoidingRoute(
+        anchor: anchor,
+        boxSize: Size(badgeW, badgeH),
+        canvasSize: canvasSize,
+        routeSegments: routeSegments,
+        occupiedRects: placedOccupied,
+        scaleComp: scaleComp,
+        preferAbove: _preferLabelAbove(curr),
+        baseGap: 10.0,
+      );
+      placedOccupied.add(badgeRect);
 
       badges.add(
         FloorTransitionBadge(
           node: curr,
           targetFloorId: next.floorId,
           label: label,
-          badgeRect: Rect.fromLTWH(left, top, badgeW, badgeH),
+          badgeRect: badgeRect,
+          fontSize: fontSize,
         ),
       );
     }
 
     return badges;
+  }
+
+  static String _shortFloorLabel(int floorId) {
+    switch (floorId) {
+      case -1:
+        return '-1. Kat';
+      case 0:
+        return 'Zemin';
+      default:
+        return '$floorId. Kat';
+    }
   }
 
   @override
@@ -420,7 +622,7 @@ class RouteMapPainter extends CustomPainter {
             fontFamily: AppTheme.fontDisplay,
             fontFamilyFallback: AppTheme.fontFallbacks,
             color: AppColors.navyPrimary,
-            fontSize: math.max(8.5, fittedRect.height * 0.017),
+            fontSize: math.min(11.0, math.max(5.5, fittedRect.height * 0.0155)),
             fontWeight: FontWeight.w600,
             letterSpacing: -0.2,
           ),
@@ -429,7 +631,7 @@ class RouteMapPainter extends CustomPainter {
       )..layout();
       wingLabel.paint(
         canvas,
-        Offset(wingRect.left + 2, wingRect.top - wingLabel.height - 2),
+        Offset(wingRect.left + 2, wingRect.top - wingLabel.height - 1.5),
       );
     }
 
@@ -489,10 +691,10 @@ class RouteMapPainter extends CustomPainter {
         final center = mapToCanvas(node, fittedRect);
         final r = Rect.fromCenter(
           center: center,
-          width: math.max(22.0, fittedRect.width * 0.032),
-          height: math.max(20.0, fittedRect.height * 0.044),
+          width: math.max(12.0, fittedRect.width * 0.030),
+          height: math.max(11.0, fittedRect.height * 0.040),
         );
-        final rrect = RRect.fromRectAndRadius(r, const Radius.circular(5));
+        final rrect = RRect.fromRectAndRadius(r, const Radius.circular(4));
         canvas.drawRRect(rrect, Paint()..color = AppColors.commonFill);
         canvas.drawRRect(
           rrect,
@@ -501,13 +703,13 @@ class RouteMapPainter extends CustomPainter {
                 ? AppColors.routeBlue
                 : AppColors.wallInner
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.2,
+            ..strokeWidth = 1.0,
         );
         _drawRoomContent(
           canvas: canvas,
           rect: r,
           node: node,
-          forceBadge: currentScale >= 1.0,
+          forceBadge: currentScale >= 1.5 && r.width >= 20,
           forceLabel: true,
           isLargeUnit: false,
         );
@@ -538,7 +740,7 @@ class RouteMapPainter extends CustomPainter {
             fontFamily: AppTheme.fontDisplay,
             fontFamilyFallback: AppTheme.fontFallbacks,
             color: AppColors.navyPrimary,
-            fontSize: math.max(8.5, fittedRect.height * 0.017),
+            fontSize: math.min(10.5, math.max(5.5, fittedRect.height * 0.0155)),
             fontWeight: FontWeight.w600,
             letterSpacing: 0.2,
           ),
@@ -549,7 +751,7 @@ class RouteMapPainter extends CustomPainter {
         canvas,
         Offset(
           galleryRect.center.dx - galHeader.width / 2,
-          galleryRect.top - galHeader.height - 2,
+          galleryRect.top - galHeader.height - 1.5,
         ),
       );
     }
@@ -645,15 +847,16 @@ class RouteMapPainter extends CustomPainter {
   }) {
     final center = mapToCanvas(node, fittedRect);
     final isEntrance = node.type == NodeType.entrance;
+    final corH = corBotY - corTopY;
     final boxW = isEntrance
-        ? math.max(22.0, fittedRect.width * 0.036)
-        : math.max(18.0, fittedRect.width * 0.028);
+        ? math.max(12.0, fittedRect.width * 0.032)
+        : math.max(10.0, fittedRect.width * 0.025);
     final boxH = isEntrance
-        ? (corBotY - corTopY)
-        : math.max(16.0, fittedRect.height * 0.036);
+        ? corH
+        : math.min(corH * 1.15, math.max(9.0, fittedRect.height * 0.032));
 
     final rect = Rect.fromCenter(center: center, width: boxW, height: boxH);
-    final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(4));
+    final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(3));
 
     canvas.drawRRect(
       rrect,
@@ -671,14 +874,14 @@ class RouteMapPainter extends CustomPainter {
                 ? AppColors.startEmerald
                 : AppColors.wallInner
         ..style = PaintingStyle.stroke
-        ..strokeWidth = isOnRoute ? 1.6 : 1.0,
+        ..strokeWidth = isOnRoute ? 1.3 : 0.8,
     );
 
     _drawRoomContent(
       canvas: canvas,
       rect: rect,
       node: node,
-      forceBadge: currentScale >= 1.3 && rect.width >= 20,
+      forceBadge: currentScale >= 1.6 && rect.width >= 18,
       forceLabel: true,
       isLargeUnit: false,
     );
@@ -694,14 +897,16 @@ class RouteMapPainter extends CustomPainter {
   }) {
     final shortLabel = _shortCodeForBox(node);
     final fontSize = isLargeUnit
-        ? math.max(8.5, math.min(11.0, rect.width * 0.115))
-        : rect.width < 18
-            ? 5.2
-            : rect.width < 28
-                ? 6.6
-                : rect.width < 42
-                    ? 8.0
-                    : 9.2;
+        ? math.max(5.5, math.min(10.0, rect.width * 0.105))
+        : rect.width < 14
+            ? 4.2
+            : rect.width < 22
+                ? 5.0
+                : rect.width < 32
+                    ? 6.2
+                    : rect.width < 46
+                        ? 7.5
+                        : 8.6;
 
     final labelPainter = TextPainter(
       text: TextSpan(
@@ -849,19 +1054,32 @@ class RouteMapPainter extends CustomPainter {
     }
   }
 
+  String _shortPinLabel(MapNode node) {
+    if (node.id == 'F_M1_ANA_GIRIS') return 'Ana Giriş';
+    final codeMatch = RegExp(r'[A-D]-[A-Z]?\d+[A-Z]?').firstMatch(node.label);
+    if (codeMatch != null) return codeMatch.group(0)!;
+    final clean = node.label.replaceAll(RegExp(r'\s*\([^)]*\)'), '').trim();
+    if (clean.length <= 16) return clean;
+    return '${clean.substring(0, 14)}…';
+  }
+
   void _drawActiveRouteLayer(Canvas canvas, Rect fittedRect) {
     final route = activeRoute;
     if (route == null || route.path.length < 2) return;
 
+    final isCompact = fittedRect.width < 520;
+    final lineScale = (isCompact ? 0.8 : 1.0) /
+        math.pow(currentScale.clamp(1.0, 5.0), 0.65);
+
     final whiteOutlinePaint = Paint()
       ..color = Colors.white
-      ..strokeWidth = 8.0
+      ..strokeWidth = 7.5 * lineScale
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
     final cobaltCorePaint = Paint()
       ..color = AppColors.routeBlue
-      ..strokeWidth = 5.0
+      ..strokeWidth = 4.5 * lineScale
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
@@ -878,34 +1096,41 @@ class RouteMapPainter extends CustomPainter {
       canvas.drawLine(p1, p2, cobaltCorePaint);
 
       final segmentLen = (p2 - p1).distance;
-      if (segmentLen >= 22.0) {
+      final minLen = 20.0 * lineScale;
+      if (segmentLen >= minLen) {
         final angle = math.atan2(p2.dy - p1.dy, p2.dx - p1.dx);
-        final count = math.max(1, (segmentLen / 50.0).floor());
+        final stepDist = math.max(18.0, 46.0 * lineScale);
+        final count = math.max(1, (segmentLen / stepDist).floor());
         for (var k = 1; k <= count; k++) {
           final t = k / (count + 1);
           final pt = Offset.lerp(p1, p2, t)!;
-          _drawWhiteChevron(canvas, pt, angle);
+          _drawWhiteChevron(canvas, pt, angle, lineScale);
         }
       }
     }
   }
 
-  void _drawWhiteChevron(Canvas canvas, Offset position, double angle) {
+  void _drawWhiteChevron(
+    Canvas canvas,
+    Offset position,
+    double angle,
+    double scale,
+  ) {
     canvas.save();
     canvas.translate(position.dx, position.dy);
     canvas.rotate(angle);
 
     final chevron = Path()
-      ..moveTo(-2.6, -2.6)
-      ..lineTo(1.8, 0.0)
-      ..lineTo(-2.6, 2.6);
+      ..moveTo(-2.4 * scale, -2.4 * scale)
+      ..lineTo(1.7 * scale, 0.0)
+      ..lineTo(-2.4 * scale, 2.4 * scale);
 
     canvas.drawPath(
       chevron,
       Paint()
         ..color = Colors.white
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
+        ..strokeWidth = math.max(0.9, 1.5 * scale)
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
@@ -920,8 +1145,15 @@ class RouteMapPainter extends CustomPainter {
     final route = activeRoute;
     if (route == null || route.path.isEmpty) return;
 
+    final isCompact = fittedRect.width < 520;
+    final scaleComp = 1.0 / currentScale.clamp(1.0, 5.0);
+    final pinScale = (isCompact ? 0.82 : 1.0) /
+        math.pow(currentScale.clamp(1.0, 5.0), 0.65);
+
     final startNode = route.path.first;
     final endNode = route.path.last;
+    final routeSegments = _routeSegmentsForFloor(route, floorId, fittedRect);
+    final occupiedRects = <Rect>[];
 
     if (highlightedNodeId != null) {
       final activeNode = buildingData.getNodeById(highlightedNodeId!);
@@ -929,82 +1161,128 @@ class RouteMapPainter extends CustomPainter {
         final center = mapToCanvas(activeNode, fittedRect);
         canvas.drawCircle(
           center,
-          15.0,
+          13.0 * pinScale,
           Paint()..color = AppColors.routeBlue.withValues(alpha: 0.14),
         );
         canvas.drawCircle(
           center,
-          12.0,
+          10.5 * pinScale,
           Paint()
             ..color = AppColors.routeBlue
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.8,
+            ..strokeWidth = 1.6 * pinScale,
         );
       }
     }
 
+    // Reserve marker footprints first so no label covers a pin.
     if (startNode.floorId == floorId) {
       final center = mapToCanvas(startNode, fittedRect);
-      canvas.drawCircle(
-        center,
-        12.0,
-        Paint()..color = AppColors.startEmerald.withValues(alpha: 0.18),
-      );
-      canvas.drawCircle(center, 7.5, Paint()..color = Colors.white);
-      canvas.drawCircle(
-        center,
-        6.0,
-        Paint()
-          ..color = AppColors.startEmerald
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3.0,
-      );
-      canvas.drawCircle(center, 2.5, Paint()..color = AppColors.startEmerald);
-      _drawCleanPinTag(
-        canvas,
-        center,
-        canvasSize,
-        startNode.label,
-        AppColors.startEmerald,
+      occupiedRects.add(
+        Rect.fromCircle(center: center, radius: 10.0 * pinScale),
       );
     }
-
     if (endNode.floorId == floorId) {
       final tip = mapToCanvas(endNode, fittedRect);
-      _drawTeardropPin(canvas, tip, AppColors.targetCoral);
-      _drawCleanPinTag(
-        canvas,
-        tip,
-        canvasSize,
-        endNode.label,
-        AppColors.targetCoral,
+      occupiedRects.add(
+        Rect.fromLTRB(
+          tip.dx - 10.0 * pinScale,
+          tip.dy - 26.0 * pinScale,
+          tip.dx + 10.0 * pinScale,
+          tip.dy + 2.0 * pinScale,
+        ),
       );
     }
 
+    // Compute and draw transition badges (avoiding route and pins).
     final badges = computeTransitionBadges(
       canvasSize: canvasSize,
       buildingData: buildingData,
       floorId: floorId,
       floorImage: floorImage,
       activeRoute: route,
+      currentScale: currentScale,
+      occupiedRects: occupiedRects,
     );
 
     for (final badge in badges) {
-      _drawTransitionPill(canvas, badge, fittedRect);
+      occupiedRects.add(badge.badgeRect);
+      _drawTransitionPill(canvas, badge, fittedRect, scaleComp, pinScale);
+    }
+
+    if (startNode.floorId == floorId) {
+      final center = mapToCanvas(startNode, fittedRect);
+      canvas.drawCircle(
+        center,
+        10.5 * pinScale,
+        Paint()..color = AppColors.startEmerald.withValues(alpha: 0.18),
+      );
+      canvas.drawCircle(center, 6.8 * pinScale, Paint()..color = Colors.white);
+      canvas.drawCircle(
+        center,
+        5.4 * pinScale,
+        Paint()
+          ..color = AppColors.startEmerald
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.6 * pinScale,
+      );
+      canvas.drawCircle(
+        center,
+        2.2 * pinScale,
+        Paint()..color = AppColors.startEmerald,
+      );
+      final tagRect = _drawCleanPinTag(
+        canvas: canvas,
+        anchor: center,
+        canvasSize: canvasSize,
+        text: _shortPinLabel(startNode),
+        dotColor: AppColors.startEmerald,
+        routeSegments: routeSegments,
+        occupiedRects: occupiedRects,
+        isCompact: isCompact,
+        scaleComp: scaleComp,
+        preferAbove: _preferLabelAbove(startNode),
+        baseGap: 11.0,
+      );
+      occupiedRects.add(tagRect);
+    }
+
+    if (endNode.floorId == floorId) {
+      final tip = mapToCanvas(endNode, fittedRect);
+      _drawTeardropPin(canvas, tip, AppColors.targetCoral, pinScale);
+      final tagRect = _drawCleanPinTag(
+        canvas: canvas,
+        anchor: tip,
+        canvasSize: canvasSize,
+        text: _shortPinLabel(endNode),
+        dotColor: AppColors.targetCoral,
+        routeSegments: routeSegments,
+        occupiedRects: occupiedRects,
+        isCompact: isCompact,
+        scaleComp: scaleComp,
+        preferAbove: _preferLabelAbove(endNode),
+        baseGap: 14.0,
+      );
+      occupiedRects.add(tagRect);
     }
   }
 
-  void _drawTeardropPin(Canvas canvas, Offset tip, Color pinColor) {
-    const double r = 9.0;
-    final headCenter = Offset(tip.dx, tip.dy - 17.0);
+  void _drawTeardropPin(
+    Canvas canvas,
+    Offset tip,
+    Color pinColor,
+    double scale,
+  ) {
+    final r = 8.5 * scale;
+    final headCenter = Offset(tip.dx, tip.dy - 16.0 * scale);
 
     final pinPath = Path()
       ..moveTo(tip.dx, tip.dy)
       ..cubicTo(
         tip.dx - r * 1.15,
-        tip.dy - 7.5,
+        tip.dy - 7.0 * scale,
         headCenter.dx - r,
-        headCenter.dy + 2.5,
+        headCenter.dy + 2.4 * scale,
         headCenter.dx - r,
         headCenter.dy,
       )
@@ -1016,9 +1294,9 @@ class RouteMapPainter extends CustomPainter {
       )
       ..cubicTo(
         headCenter.dx + r,
-        headCenter.dy + 2.5,
+        headCenter.dy + 2.4 * scale,
         tip.dx + r * 1.15,
-        tip.dy - 7.5,
+        tip.dy - 7.0 * scale,
         tip.dx,
         tip.dy,
       )
@@ -1029,108 +1307,169 @@ class RouteMapPainter extends CustomPainter {
       Paint()
         ..color = Colors.white
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.0
+        ..strokeWidth = 2.6 * scale
         ..strokeJoin = StrokeJoin.round,
     );
     canvas.drawPath(pinPath, Paint()..color = pinColor);
-    canvas.drawCircle(headCenter, 3.4, Paint()..color = Colors.white);
+    canvas.drawCircle(headCenter, 3.2 * scale, Paint()..color = Colors.white);
   }
 
-  void _drawCleanPinTag(
+  void _drawSubtleLeaderLine(
     Canvas canvas,
     Offset anchor,
-    Size canvasSize,
-    String text,
-    Color dotColor,
+    Rect labelRect,
+    Color color,
+    double scaleComp,
   ) {
+    final nearestX = anchor.dx.clamp(labelRect.left, labelRect.right);
+    final nearestY = anchor.dy.clamp(labelRect.top, labelRect.bottom);
+    final nearest = Offset(nearestX, nearestY);
+    if ((nearest - anchor).distance < 13.0 * scaleComp) return;
+
+    canvas.drawLine(
+      anchor,
+      nearest,
+      Paint()
+        ..color = color.withValues(alpha: 0.55)
+        ..strokeWidth = math.max(0.7, 1.0 * scaleComp)
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  Rect _drawCleanPinTag({
+    required Canvas canvas,
+    required Offset anchor,
+    required Size canvasSize,
+    required String text,
+    required Color dotColor,
+    required List<({Offset p1, Offset p2})> routeSegments,
+    required List<Rect> occupiedRects,
+    required bool isCompact,
+    required double scaleComp,
+    required bool preferAbove,
+    required double baseGap,
+  }) {
+    final fontSize = (isCompact ? 7.5 : 9.0) * scaleComp;
+    final maxTextW = (isCompact ? 90.0 : 130.0) * scaleComp;
     final tp = TextPainter(
       text: TextSpan(
         text: text,
-        style: const TextStyle(
+        style: TextStyle(
           fontFamily: AppTheme.fontText,
           fontFamilyFallback: AppTheme.fontFallbacks,
           color: AppColors.textPrimary,
-          fontSize: 10.5,
+          fontSize: fontSize,
           fontWeight: FontWeight.w600,
         ),
       ),
       textDirection: TextDirection.ltr,
       maxLines: 1,
-    )..layout(maxWidth: 180);
+      ellipsis: '…',
+    )..layout(maxWidth: maxTextW);
 
-    const padH = 8.0;
-    const padV = 3.5;
-    final boxW = tp.width + padH * 2 + 10;
+    final padH = (isCompact ? 5.0 : 6.5) * scaleComp;
+    final padV = (isCompact ? 2.2 : 3.0) * scaleComp;
+    final dotR = (isCompact ? 2.3 : 2.8) * scaleComp;
+    final dotGap = (isCompact ? 4.0 : 5.0) * scaleComp;
+    final boxW = tp.width + padH * 2 + dotR * 2 + dotGap;
     final boxH = tp.height + padV * 2;
 
-    double left = anchor.dx - boxW / 2;
-    double top = anchor.dy + 10;
-    if (top + boxH > canvasSize.height - 6) {
-      top = anchor.dy - boxH - 28;
-    }
-    left = left.clamp(6.0, math.max(6.0, canvasSize.width - boxW - 6));
-    top = top.clamp(6.0, math.max(6.0, canvasSize.height - boxH - 6));
-
-    final rrect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(left, top, boxW, boxH),
-      const Radius.circular(8),
+    final tagRect = _placeLabelAvoidingRoute(
+      anchor: anchor,
+      boxSize: Size(boxW, boxH),
+      canvasSize: canvasSize,
+      routeSegments: routeSegments,
+      occupiedRects: occupiedRects,
+      scaleComp: scaleComp,
+      preferAbove: preferAbove,
+      baseGap: baseGap,
     );
 
-    canvas.drawRRect(rrect, Paint()..color = Colors.white);
+    _drawSubtleLeaderLine(canvas, anchor, tagRect, dotColor, scaleComp);
+
+    final rrect = RRect.fromRectAndRadius(
+      tagRect,
+      Radius.circular(6.0 * scaleComp),
+    );
+
+    canvas.drawRRect(
+      rrect,
+      Paint()..color = Colors.white.withValues(alpha: 0.92),
+    );
     canvas.drawRRect(
       rrect,
       Paint()
-        ..color = AppColors.borderSubtle
+        ..color = dotColor.withValues(alpha: 0.45)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.0,
+        ..strokeWidth = math.max(0.7, 1.0 * scaleComp),
     );
     canvas.drawCircle(
-      Offset(left + 9, top + boxH / 2),
-      3.5,
+      Offset(tagRect.left + padH + dotR, tagRect.center.dy),
+      dotR,
       Paint()..color = dotColor,
     );
-    tp.paint(canvas, Offset(left + 16, top + padV));
+    tp.paint(
+      canvas,
+      Offset(
+        tagRect.left + padH + dotR * 2 + dotGap,
+        tagRect.center.dy - tp.height / 2,
+      ),
+    );
+    return tagRect;
   }
 
   void _drawTransitionPill(
     Canvas canvas,
     FloorTransitionBadge badge,
     Rect fittedRect,
+    double scaleComp,
+    double pinScale,
   ) {
     final anchor = mapToCanvas(badge.node, fittedRect);
 
-    canvas.drawCircle(anchor, 6.0, Paint()..color = Colors.white);
+    _drawSubtleLeaderLine(
+      canvas,
+      anchor,
+      badge.badgeRect,
+      AppColors.routeBlue,
+      scaleComp,
+    );
+
+    canvas.drawCircle(anchor, 5.4 * pinScale, Paint()..color = Colors.white);
     canvas.drawCircle(
       anchor,
-      5.0,
+      4.4 * pinScale,
       Paint()
         ..color = AppColors.routeBlue
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0,
+        ..strokeWidth = 1.8 * pinScale,
     );
 
     final rrect = RRect.fromRectAndRadius(
       badge.badgeRect,
       const Radius.circular(999),
     );
-    canvas.drawRRect(rrect, Paint()..color = Colors.white);
+    canvas.drawRRect(
+      rrect,
+      Paint()..color = Colors.white.withValues(alpha: 0.94),
+    );
     canvas.drawRRect(
       rrect,
       Paint()
-        ..color = AppColors.wallInner
+        ..color = AppColors.routeBlue.withValues(alpha: 0.55)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2,
+        ..strokeWidth = math.max(0.7, 1.1 * scaleComp),
     );
 
     final tp = TextPainter(
       text: TextSpan(
         text: badge.label,
-        style: const TextStyle(
+        style: TextStyle(
           fontFamily: AppTheme.fontText,
           fontFamilyFallback: AppTheme.fontFallbacks,
           color: AppColors.navyPrimary,
-          fontSize: 11.0,
-          fontWeight: FontWeight.w600,
+          fontSize: badge.fontSize,
+          fontWeight: FontWeight.w700,
         ),
       ),
       textDirection: TextDirection.ltr,

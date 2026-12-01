@@ -107,6 +107,7 @@ class _InteractiveFloorMapState extends State<InteractiveFloorMap> {
       floorId: widget.floorId,
       floorImage: _floorImage,
       activeRoute: widget.activeRoute,
+      currentScale: _currentScale,
     );
 
     final tapPos = details.localPosition;

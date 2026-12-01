@@ -965,6 +965,17 @@ class _NavigationScreenState extends State<NavigationScreen> {
               ],
             ),
           ),
+          if (_activeRoute != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: _buildFloatingFloorStrip(
+                  buildingData,
+                  _activeRoute!,
+                ),
+              ),
+            ),
           Expanded(
             child: Stack(
               key: _mapViewportKey,
@@ -980,16 +991,6 @@ class _NavigationScreenState extends State<NavigationScreen> {
                     onFloorTransitionTap: _selectFloor,
                   ),
                 ),
-                if (_activeRoute != null)
-                  Positioned(
-                    top: 8,
-                    left: 12,
-                    right: 64,
-                    child: _buildFloatingFloorStrip(
-                      buildingData,
-                      _activeRoute!,
-                    ),
-                  ),
                 Positioned(
                   right: 12,
                   top: 12,
