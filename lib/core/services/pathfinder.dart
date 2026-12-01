@@ -25,7 +25,8 @@ class Pathfinder {
           from: edge.to,
           to: edge.from,
           weight: edge.weight,
-          type: edge.type,
+          isAccessible: edge.isAccessible,
+          transitionType: edge.transitionType,
         ),
       );
     }
@@ -45,17 +46,15 @@ class Pathfinder {
     }
 
     if (startId == endId) {
-      final key = FloorSegmentKey(startNode.block, startNode.floor);
       return NavigationRoute(
         path: List.unmodifiable([startNode]),
-        pathBySegment: Map.unmodifiable({
-          key: List.unmodifiable([startNode]),
+        pathByFloor: Map.unmodifiable({
+          startNode.floorId: List.unmodifiable([startNode]),
         }),
         steps: List.unmodifiable([
           RouteStep(
-            block: startNode.block,
-            floor: startNode.floor,
-            instruction: '${startNode.name} hedefine ulaştınız.',
+            floorId: startNode.floorId,
+            instruction: '${startNode.label} hedefine ulaştınız.',
             node: startNode,
           ),
         ]),
@@ -63,7 +62,8 @@ class Pathfinder {
       );
     }
 
-    final openHeap = _MinHeap<_OpenEntry>((a, b) => a.fScore.compareTo(b.fScore));
+    final openHeap =
+        _MinHeap<_OpenEntry>((a, b) => a.fScore.compareTo(b.fScore));
     final gScore = <String, double>{startId: 0.0};
     final cameFrom = <String, String>{};
     final cameFromEdge = <String, MapEdge>{};
@@ -77,7 +77,6 @@ class Pathfinder {
 
       if (currentId == endId) {
         return _reconstructRoute(
-          startId: startId,
           endId: endId,
           cameFrom: cameFrom,
           cameFromEdge: cameFromEdge,
@@ -93,12 +92,8 @@ class Pathfinder {
       final neighbors = _adjacency[currentId] ?? const <MapEdge>[];
 
       for (final edge in neighbors) {
-        // Kritik Kural 1: Personel asansörü öğrencilere her zaman kapalıdır.
-        if (edge.type == EdgeType.staffElevator) {
-          continue;
-        }
-        // Kritik Kural 2: Engelsiz modda merdiven kullanılmaz.
-        if (accessibleOnly && edge.type == EdgeType.stairs) {
+        // Engelsiz modda yalnızca is_accessible == true olan kenarlar kullanılır.
+        if (accessibleOnly && !edge.isAccessible) {
           continue;
         }
 
@@ -128,25 +123,15 @@ class Pathfinder {
   }
 
   double _heuristic(MapNode a, MapNode b) {
-    if (a.block == b.block && a.floor == b.floor) {
+    if (a.floorId == b.floorId) {
       final dx = a.x - b.x;
       final dy = a.y - b.y;
-      return math.sqrt(dx * dx + dy * dy);
+      return math.sqrt(dx * dx + dy * dy) * 100.0;
     }
-
-    double penalty = 0.0;
-    final floorDiff = (a.floor - b.floor).abs();
-    if (floorDiff > 0) {
-      penalty += floorDiff * 0.25;
-    }
-    if (a.block != b.block) {
-      penalty += 0.40;
-    }
-    return penalty;
+    return (a.floorId - b.floorId).abs() * 12.0;
   }
 
   NavigationRoute _reconstructRoute({
-    required String startId,
     required String endId,
     required Map<String, String> cameFrom,
     required Map<String, MapEdge> cameFromEdge,
@@ -171,13 +156,12 @@ class Pathfinder {
     final path = reversedNodes.reversed.toList(growable: false);
     final usedEdges = reversedEdges.reversed.toList(growable: false);
 
-    final pathBySegment = <FloorSegmentKey, List<MapNode>>{};
+    final pathByFloor = <int, List<MapNode>>{};
     for (final node in path) {
-      final key = FloorSegmentKey(node.block, node.floor);
-      pathBySegment.putIfAbsent(key, () => <MapNode>[]).add(node);
+      pathByFloor.putIfAbsent(node.floorId, () => <MapNode>[]).add(node);
     }
-    final unmodifiableSegments = <FloorSegmentKey, List<MapNode>>{
-      for (final entry in pathBySegment.entries)
+    final unmodifiableByFloor = <int, List<MapNode>>{
+      for (final entry in pathByFloor.entries)
         entry.key: List.unmodifiable(entry.value),
     };
 
@@ -185,7 +169,7 @@ class Pathfinder {
 
     return NavigationRoute(
       path: List.unmodifiable(path),
-      pathBySegment: Map.unmodifiable(unmodifiableSegments),
+      pathByFloor: Map.unmodifiable(unmodifiableByFloor),
       steps: List.unmodifiable(steps),
       totalCost: totalCost,
     );
@@ -198,45 +182,47 @@ class Pathfinder {
     final first = path.first;
     steps.add(
       RouteStep(
-        block: first.block,
-        floor: first.floor,
-        instruction: '${first.name} noktasından başlayın.',
+        floorId: first.floorId,
+        instruction: '${first.label} noktasından başlayın.',
         node: first,
       ),
     );
+
+    BlockId? lastAnnouncedBlock = first.block;
 
     for (var i = 1; i < path.length; i++) {
       final prev = path[i - 1];
       final curr = path[i];
       final edge = usedEdges[i - 1];
 
-      if (prev.block != curr.block) {
-        steps.add(
-          RouteStep(
-            block: curr.block,
-            floor: curr.floor,
-            instruction: 'Ana koridordan ${curr.block.name} bloğuna geçin.',
-            node: curr,
-            isBlockChange: true,
-          ),
-        );
-      } else if (prev.floor != curr.floor) {
-        final direction = curr.floor > prev.floor ? 'çıkın' : 'inin';
+      if (prev.floorId != curr.floorId) {
+        final direction = curr.floorId > prev.floorId ? 'çıkın' : 'inin';
+        final floorLabel = buildingData.floorNameFor(curr.floorId);
         final String instruction;
-        if (edge.type == EdgeType.elevator) {
-          instruction = 'Asansör ile ${curr.floor}. kata $direction.';
-        } else if (edge.type == EdgeType.stairs) {
-          instruction = 'Merdiven ile ${curr.floor}. kata $direction.';
+        if (edge.transitionType == TransitionType.elevator) {
+          instruction = 'Asansör ile $floorLabel katına $direction.';
+        } else if (edge.transitionType == TransitionType.stairs) {
+          instruction = 'Merdiven ile $floorLabel katına $direction.';
         } else {
-          instruction = '${curr.floor}. kata $direction.';
+          instruction = '$floorLabel katına $direction.';
         }
         steps.add(
           RouteStep(
-            block: curr.block,
-            floor: curr.floor,
+            floorId: curr.floorId,
             instruction: instruction,
             node: curr,
             isFloorChange: true,
+          ),
+        );
+      } else if (curr.block != null && curr.block != lastAnnouncedBlock) {
+        lastAnnouncedBlock = curr.block;
+        steps.add(
+          RouteStep(
+            floorId: curr.floorId,
+            instruction:
+                'Ortak ana galeriden ${curr.block!.shortName} yönüne geçin.',
+            node: curr,
+            isBlockChange: true,
           ),
         );
       }
@@ -245,9 +231,8 @@ class Pathfinder {
     final last = path.last;
     steps.add(
       RouteStep(
-        block: last.block,
-        floor: last.floor,
-        instruction: '${last.name} hedefine ulaştınız.',
+        floorId: last.floorId,
+        instruction: '${last.label} hedefine ulaştınız.',
         node: last,
       ),
     );

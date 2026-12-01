@@ -1,43 +1,30 @@
 // ignore_for_file: constant_identifier_names
 
-enum BlockId { A, B, C, D, F }
+enum BlockId { D, C, B, A }
 
 extension BlockIdExtension on BlockId {
   String get displayName {
     switch (this) {
-      case BlockId.A:
-        return 'A Blok - Kontrol ve Otomasyon Müh.';
-      case BlockId.B:
-        return 'B Blok - Elektronik ve Haberleşme Müh.';
-      case BlockId.C:
-        return 'C Blok - Elektrik Müh.';
       case BlockId.D:
-        return 'D Blok - Bilgisayar Müh.';
-      case BlockId.F:
-        return 'F Blok - Merkez / Dekanlık';
+        return 'D Blok - Bilgisayar Mühendisliği';
+      case BlockId.C:
+        return 'C Blok - Elektrik Mühendisliği';
+      case BlockId.B:
+        return 'B Blok - Elektronik ve Haberleşme Mühendisliği';
+      case BlockId.A:
+        return 'A Blok - Kontrol ve Otomasyon Mühendisliği';
     }
   }
 
   String get shortName => '$name Blok';
 
-  List<int> get floors {
-    switch (this) {
-      case BlockId.F:
-        return const [0, 1, 2];
-      case BlockId.A:
-      case BlockId.B:
-      case BlockId.C:
-      case BlockId.D:
-        return const [-1, 0, 1, 2, 3];
-    }
-  }
-
-  static BlockId fromString(String value) {
-    final normalized = value.trim().toUpperCase();
-    return BlockId.values.firstWhere(
-      (b) => b.name == normalized,
-      orElse: () => throw FormatException('Bilinmeyen blok kodu: $value'),
-    );
+  static BlockId? tryFromNodeId(String id) {
+    final upper = id.trim().toUpperCase();
+    if (upper.startsWith('D_')) return BlockId.D;
+    if (upper.startsWith('C_')) return BlockId.C;
+    if (upper.startsWith('B_')) return BlockId.B;
+    if (upper.startsWith('A_')) return BlockId.A;
+    return null;
   }
 }
 
@@ -49,10 +36,8 @@ enum NodeType {
   corridor,
   stairs,
   elevator,
-  staffElevator,
   entrance,
   wc,
-  canteen,
   conference,
   other,
 }
@@ -74,14 +59,10 @@ extension NodeTypeExtension on NodeType {
         return 'Merdiven';
       case NodeType.elevator:
         return 'Asansör';
-      case NodeType.staffElevator:
-        return 'Personel Asansörü';
       case NodeType.entrance:
         return 'Giriş';
       case NodeType.wc:
         return 'WC';
-      case NodeType.canteen:
-        return 'Kantin';
       case NodeType.conference:
         return 'Konferans Salonu';
       case NodeType.other:
@@ -98,35 +79,60 @@ extension NodeTypeExtension on NodeType {
   }
 }
 
-enum EdgeType {
+enum TransitionType {
   corridor,
   stairs,
   elevator,
-  staffElevator,
-  blockTransition,
+  gallery,
 }
 
-extension EdgeTypeExtension on EdgeType {
+extension TransitionTypeExtension on TransitionType {
   String get displayName {
     switch (this) {
-      case EdgeType.corridor:
+      case TransitionType.corridor:
         return 'Koridor';
-      case EdgeType.stairs:
+      case TransitionType.stairs:
         return 'Merdiven';
-      case EdgeType.elevator:
+      case TransitionType.elevator:
         return 'Asansör';
-      case EdgeType.staffElevator:
-        return 'Personel Asansörü';
-      case EdgeType.blockTransition:
-        return 'Blok Geçişi';
+      case TransitionType.gallery:
+        return 'Ana Galeri Geçişi';
     }
   }
 
-  static EdgeType fromString(String value) {
+  static TransitionType fromString(String value) {
     final normalized = value.trim();
-    return EdgeType.values.firstWhere(
+    return TransitionType.values.firstWhere(
       (t) => t.name == normalized,
-      orElse: () => EdgeType.corridor,
+      orElse: () => TransitionType.corridor,
+    );
+  }
+}
+
+class FloorInfo {
+  const FloorInfo({
+    required this.floorId,
+    required this.floorName,
+    required this.imageAsset,
+    required this.width,
+    required this.height,
+  });
+
+  final int floorId;
+  final String floorName;
+  final String imageAsset;
+  final int width;
+  final int height;
+
+  double get aspectRatio => height > 0 ? width / height : 1.5;
+
+  factory FloorInfo.fromJson(Map<String, dynamic> json) {
+    return FloorInfo(
+      floorId: (json['floor_id'] as num).toInt(),
+      floorName: json['floor_name'] as String,
+      imageAsset: json['image_asset'] as String,
+      width: (json['width'] as num?)?.toInt() ?? 2400,
+      height: (json['height'] as num?)?.toInt() ?? 1600,
     );
   }
 }
@@ -134,51 +140,52 @@ extension EdgeTypeExtension on EdgeType {
 class MapNode {
   const MapNode({
     required this.id,
-    required this.name,
-    required this.block,
-    required this.floor,
+    required this.floorId,
     required this.x,
     required this.y,
     required this.type,
+    required this.label,
     this.keywords = const [],
     this.qrCode,
   });
 
   final String id;
-  final String name;
-  final BlockId block;
-  final int floor;
+  final int floorId;
   final double x;
   final double y;
   final NodeType type;
+  final String label;
   final List<String> keywords;
   final String? qrCode;
+
+  /// Düğümün ait olduğu blok (`D`, `C`, `B`, `A`) veya ortak ana galeri için `null`.
+  BlockId? get block => BlockIdExtension.tryFromNodeId(id);
+
+  String get areaLabel => block?.shortName ?? 'Ortak Ana Galeri';
 
   factory MapNode.fromJson(Map<String, dynamic> json) {
     final rawKeywords = json['keywords'] as List<dynamic>? ?? const [];
     return MapNode(
       id: json['id'] as String,
-      name: json['name'] as String,
-      block: BlockIdExtension.fromString(json['block'] as String),
-      floor: (json['floor'] as num).toInt(),
+      floorId: (json['floor_id'] as num).toInt(),
       x: (json['x'] as num).toDouble(),
       y: (json['y'] as num).toDouble(),
       type: NodeTypeExtension.fromString(json['type'] as String),
+      label: json['label'] as String,
       keywords: rawKeywords.map((e) => e.toString()).toList(growable: false),
-      qrCode: json['qrCode'] as String?,
+      qrCode: json['qr_code'] as String?,
     );
   }
 
   Map<String, dynamic> toJson() => {
         'id': id,
-        'name': name,
-        'block': block.name,
-        'floor': floor,
+        'floor_id': floorId,
         'x': x,
         'y': y,
         'type': type.name,
+        'label': label,
         'keywords': keywords,
-        'qrCode': qrCode,
+        'qr_code': qrCode,
       };
 }
 
@@ -187,20 +194,27 @@ class MapEdge {
     required this.from,
     required this.to,
     required this.weight,
-    required this.type,
+    required this.isAccessible,
+    required this.transitionType,
   });
 
   final String from;
   final String to;
   final double weight;
-  final EdgeType type;
+  final bool isAccessible;
+  final TransitionType transitionType;
 
   factory MapEdge.fromJson(Map<String, dynamic> json) {
+    final type = TransitionTypeExtension.fromString(
+      json['transition_type'] as String? ?? 'corridor',
+    );
     return MapEdge(
       from: json['from'] as String,
       to: json['to'] as String,
       weight: (json['weight'] as num).toDouble(),
-      type: EdgeTypeExtension.fromString(json['type'] as String),
+      isAccessible:
+          json['is_accessible'] as bool? ?? (type != TransitionType.stairs),
+      transitionType: type,
     );
   }
 
@@ -208,27 +222,41 @@ class MapEdge {
         'from': from,
         'to': to,
         'weight': weight,
-        'type': type.name,
+        'is_accessible': isAccessible,
+        'transition_type': transitionType.name,
       };
 }
 
 class BuildingData {
   BuildingData({
+    this.buildingName = 'Elektrik-Elektronik Fakültesi',
+    required List<FloorInfo> floors,
     required List<MapNode> nodes,
     required List<MapEdge> edges,
-  })  : nodes = List.unmodifiable(nodes),
+  })  : floors = List.unmodifiable(floors),
+        nodes = List.unmodifiable(nodes),
         edges = List.unmodifiable(edges),
-        _nodeIndex = {for (final node in nodes) node.id: node};
+        _nodeIndex = {for (final node in nodes) node.id: node},
+        _floorIndex = {for (final floor in floors) floor.floorId: floor};
 
+  final String buildingName;
+  final List<FloorInfo> floors;
   final List<MapNode> nodes;
   final List<MapEdge> edges;
   final Map<String, MapNode> _nodeIndex;
+  final Map<int, FloorInfo> _floorIndex;
 
   factory BuildingData.fromJson(Map<String, dynamic> json) {
+    final rawFloors = json['floors'] as List<dynamic>? ?? const [];
     final rawNodes = json['nodes'] as List<dynamic>? ?? const [];
     final rawEdges = json['edges'] as List<dynamic>? ?? const [];
 
     return BuildingData(
+      buildingName:
+          json['building_name'] as String? ?? 'Elektrik-Elektronik Fakültesi',
+      floors: rawFloors
+          .map((item) => FloorInfo.fromJson(item as Map<String, dynamic>))
+          .toList(growable: false),
       nodes: rawNodes
           .map((item) => MapNode.fromJson(item as Map<String, dynamic>))
           .toList(growable: false),
@@ -240,59 +268,42 @@ class BuildingData {
 
   MapNode? getNodeById(String id) => _nodeIndex[id];
 
-  List<MapNode> nodesFor(BlockId block, int floor) {
+  FloorInfo? getFloorInfo(int floorId) => _floorIndex[floorId];
+
+  String floorNameFor(int floorId) {
+    final info = _floorIndex[floorId];
+    if (info != null) return info.floorName;
+    if (floorId == -1) return 'Bodrum Kat (-1)';
+    if (floorId == 0) return 'Zemin Kat (0)';
+    return '$floorId. Kat';
+  }
+
+  List<MapNode> nodesForFloor(int floorId) {
     return nodes
-        .where((node) => node.block == block && node.floor == floor)
+        .where((node) => node.floorId == floorId)
         .toList(growable: false);
   }
 
-  /// Returns edges whose endpoints both belong to the given [block] and [floor].
-  List<MapEdge> intraFloorEdgesFor(BlockId block, int floor) {
+  List<MapEdge> intraFloorEdgesFor(int floorId) {
     return edges.where((edge) {
       final fromNode = _nodeIndex[edge.from];
       final toNode = _nodeIndex[edge.to];
       if (fromNode == null || toNode == null) return false;
-      return fromNode.block == block &&
-          fromNode.floor == floor &&
-          toNode.block == block &&
-          toNode.floor == floor;
+      return fromNode.floorId == floorId && toNode.floorId == floorId;
     }).toList(growable: false);
   }
 }
 
-class FloorSegmentKey {
-  const FloorSegmentKey(this.block, this.floor);
-
-  final BlockId block;
-  final int floor;
-
-  @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    return other is FloorSegmentKey &&
-        other.block == block &&
-        other.floor == floor;
-  }
-
-  @override
-  int get hashCode => Object.hash(block, floor);
-
-  @override
-  String toString() => 'FloorSegmentKey(${block.name}, $floor)';
-}
-
 class RouteStep {
   const RouteStep({
-    required this.block,
-    required this.floor,
+    required this.floorId,
     required this.instruction,
     required this.node,
     this.isFloorChange = false,
     this.isBlockChange = false,
   });
 
-  final BlockId block;
-  final int floor;
+  final int floorId;
   final String instruction;
   final MapNode node;
   final bool isFloorChange;
@@ -302,13 +313,13 @@ class RouteStep {
 class NavigationRoute {
   const NavigationRoute({
     required this.path,
-    required this.pathBySegment,
+    required this.pathByFloor,
     required this.steps,
     required this.totalCost,
   });
 
   final List<MapNode> path;
-  final Map<FloorSegmentKey, List<MapNode>> pathBySegment;
+  final Map<int, List<MapNode>> pathByFloor;
   final List<RouteStep> steps;
   final double totalCost;
 }

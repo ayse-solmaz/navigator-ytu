@@ -7,14 +7,14 @@ class PlaceCategory {
   static const String classrooms = 'Derslik & Amfi';
   static const String labs = 'Laboratuvar';
   static const String offices = 'İdari & Ofis';
-  static const String social = 'Sosyal & WC';
+  static const String entrancesWc = 'Giriş & WC';
 
   static const List<String> values = [
     all,
     classrooms,
     labs,
     offices,
-    social,
+    entrancesWc,
   ];
 }
 
@@ -23,7 +23,6 @@ class PlaceSearchService {
 
   static final RegExp _separatorPattern = RegExp(r'[\s\-_]+');
 
-  /// Türkçe karakterleri ASCII karşılıklarına dönüştürür ve küçük harfe çevirir.
   static String normalizeText(String input) {
     final buffer = StringBuffer();
     for (var i = 0; i < input.length; i++) {
@@ -61,7 +60,6 @@ class PlaceSearchService {
     return buffer.toString().trim();
   }
 
-  /// Normalizasyona ek olarak boşluk, tire ve alt çizgileri temizler.
   static String compactText(String input) {
     return normalizeText(input).replaceAll(_separatorPattern, '');
   }
@@ -79,10 +77,8 @@ class PlaceSearchService {
       case PlaceCategory.offices:
         return node.type == NodeType.office ||
             node.type == NodeType.conference;
-      case PlaceCategory.social:
-        return node.type == NodeType.canteen ||
-            node.type == NodeType.wc ||
-            node.type == NodeType.entrance;
+      case PlaceCategory.entrancesWc:
+        return node.type == NodeType.wc || node.type == NodeType.entrance;
       default:
         return true;
     }
@@ -103,7 +99,7 @@ class PlaceSearchService {
       if (compactQuery.isEmpty) return true;
 
       final searchableFields = <String>[
-        node.name,
+        node.label,
         node.id,
         ...node.keywords,
       ];
@@ -119,18 +115,16 @@ class PlaceSearchService {
 
     candidates.sort((a, b) {
       if (compactQuery.isNotEmpty) {
-        final aStarts = compactText(a.name).startsWith(compactQuery) ||
+        final aStarts = compactText(a.label).startsWith(compactQuery) ||
             compactText(a.id).startsWith(compactQuery);
-        final bStarts = compactText(b.name).startsWith(compactQuery) ||
+        final bStarts = compactText(b.label).startsWith(compactQuery) ||
             compactText(b.id).startsWith(compactQuery);
         if (aStarts != bStarts) return aStarts ? -1 : 1;
       }
 
-      final blockCmp = a.block.index.compareTo(b.block.index);
-      if (blockCmp != 0) return blockCmp;
-      final floorCmp = a.floor.compareTo(b.floor);
+      final floorCmp = a.floorId.compareTo(b.floorId);
       if (floorCmp != 0) return floorCmp;
-      return a.name.compareTo(b.name);
+      return a.label.compareTo(b.label);
     });
 
     return List.unmodifiable(candidates);

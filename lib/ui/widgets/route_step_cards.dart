@@ -5,11 +5,13 @@ import '../../core/models/graph_models.dart';
 class RouteStepCards extends StatefulWidget {
   const RouteStepCards({
     super.key,
+    required this.buildingData,
     required this.steps,
     required this.currentIndex,
     required this.onStepChanged,
   });
 
+  final BuildingData buildingData;
   final List<RouteStep> steps;
   final int currentIndex;
   final void Function(int index, RouteStep step) onStepChanged;
@@ -124,6 +126,7 @@ class _RouteStepCardsState extends State<RouteStepCards> {
                   final step = widget.steps[index];
                   final accent = _accentForStep(step, index, total);
                   final icon = _iconForStep(step, index, total);
+                  final floorText = widget.buildingData.floorNameFor(step.floorId);
 
                   return Container(
                     margin: const EdgeInsets.symmetric(horizontal: 2),
@@ -189,7 +192,7 @@ class _RouteStepCardsState extends State<RouteStepCards> {
                                       ),
                                     ),
                                     child: Text(
-                                      '${step.block.name} Blok · Kat ${step.floor}',
+                                      '${step.node.areaLabel} · $floorText',
                                       style: const TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w600,
@@ -223,7 +226,8 @@ class _RouteStepCardsState extends State<RouteStepCards> {
             Row(
               children: [
                 TextButton.icon(
-                  onPressed: activeIdx > 0 ? () => _goToIndex(activeIdx - 1) : null,
+                  onPressed:
+                      activeIdx > 0 ? () => _goToIndex(activeIdx - 1) : null,
                   icon: const Icon(Icons.arrow_back_rounded, size: 16),
                   label: const Text('Önceki'),
                 ),

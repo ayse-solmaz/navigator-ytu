@@ -33,8 +33,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
   final TransformationController _transformationController =
       TransformationController();
 
-  BlockId _selectedBlock = BlockId.C;
-  int _selectedFloor = 0;
+  int _selectedFloorId = -1; // Fakülte Ana Girişi (-1. Kat)
 
   MapNode? _startNode;
   MapNode? _endNode;
@@ -87,8 +86,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
     if (picked == null) return;
     setState(() {
       _startNode = picked;
-      _selectedBlock = picked.block;
-      _selectedFloor = picked.floor;
+      _selectedFloorId = picked.floorId;
       _transformationController.value = Matrix4.identity();
     });
     _recalculateIfReady();
@@ -105,8 +103,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
 
     setState(() {
       _startNode = scannedNode;
-      _selectedBlock = scannedNode.block;
-      _selectedFloor = scannedNode.floor;
+      _selectedFloorId = scannedNode.floorId;
       _transformationController.value = Matrix4.identity();
     });
     _recalculateIfReady();
@@ -115,7 +112,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Konumunuz QR ile belirlendi: ${scannedNode.name}'),
+          content: Text('Konumunuz QR ile belirlendi: ${scannedNode.label}'),
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 3),
         ),
@@ -187,49 +184,28 @@ class _NavigationScreenState extends State<NavigationScreen> {
         _activeRoute = null;
         _activeStepIndex = 0;
         _routeError = _accessibleOnly
-            ? 'Engelsiz rota (asansör öncelikli) ile bu iki nokta arasında ulaşım bulunamadı. Engelsiz Mod\'u kapatıp tekrar deneyebilirsiniz.'
+            ? 'Engelsiz rota (asansör öncelikli) ile bu iki nokta arasında ulaşım bulunamadı.'
             : 'Seçilen başlangıç ve hedef arasında ulaşılabilir bir rota bulunamadı.';
       } else {
         _activeRoute = route;
         _activeStepIndex = 0;
         _routeError = null;
         if (route.path.isNotEmpty) {
-          _selectedBlock = route.path.first.block;
-          _selectedFloor = route.path.first.floor;
+          _selectedFloorId = route.path.first.floorId;
           _transformationController.value = Matrix4.identity();
         }
       }
     });
   }
 
-  void _selectBlock(BlockId block) {
+  void _selectFloor(int floorId) {
     setState(() {
-      _selectedBlock = block;
-      if (!block.floors.contains(_selectedFloor)) {
-        _selectedFloor = 0;
-      }
-      _transformationController.value = Matrix4.identity();
-    });
-  }
-
-  void _selectFloor(int floor) {
-    setState(() {
-      _selectedFloor = floor;
-      _transformationController.value = Matrix4.identity();
-    });
-  }
-
-  void _jumpToSegment(FloorSegmentKey segment) {
-    setState(() {
-      _selectedBlock = segment.block;
-      _selectedFloor = segment.floor;
+      _selectedFloorId = floorId;
       _transformationController.value = Matrix4.identity();
 
       final route = _activeRoute;
       if (route != null) {
-        final matchIdx = route.steps.indexWhere(
-          (s) => s.block == segment.block && s.floor == segment.floor,
-        );
+        final matchIdx = route.steps.indexWhere((s) => s.floorId == floorId);
         if (matchIdx != -1) {
           _activeStepIndex = matchIdx;
         }
@@ -240,11 +216,9 @@ class _NavigationScreenState extends State<NavigationScreen> {
   void _onStepChanged(int index, RouteStep step) {
     setState(() {
       _activeStepIndex = index;
-      final segmentChanged =
-          _selectedBlock != step.block || _selectedFloor != step.floor;
-      _selectedBlock = step.block;
-      _selectedFloor = step.floor;
-      if (segmentChanged) {
+      final floorChanged = _selectedFloorId != step.floorId;
+      _selectedFloorId = step.floorId;
+      if (floorChanged) {
         _transformationController.value = Matrix4.identity();
       }
     });
@@ -255,33 +229,23 @@ class _NavigationScreenState extends State<NavigationScreen> {
   }
 
   Future<void> _openCampusSitePlan() async {
-    final pickedBlock = await CampusSitePlanDialog.show(
+    final pickedFloor = await CampusSitePlanDialog.show(
       context,
-      currentBlock: _selectedBlock,
+      currentFloorId: _selectedFloorId,
       activeRoute: _activeRoute,
     );
-    if (!mounted || pickedBlock == null) return;
-    setState(() {
-      _selectedBlock = pickedBlock;
-      _selectedFloor = 0;
-      _transformationController.value = Matrix4.identity();
-    });
+    if (!mounted || pickedFloor == null) return;
+    _selectFloor(pickedFloor);
   }
 
-  List<FloorSegmentKey> _orderedRouteSegments(NavigationRoute route) {
-    final segments = <FloorSegmentKey>[];
+  List<int> _orderedRouteFloors(NavigationRoute route) {
+    final floors = <int>[];
     for (final node in route.path) {
-      final key = FloorSegmentKey(node.block, node.floor);
-      if (segments.isEmpty || segments.last != key) {
-        segments.add(key);
+      if (floors.isEmpty || floors.last != node.floorId) {
+        floors.add(node.floorId);
       }
     }
-    return segments;
-  }
-
-  String _floorLabel(int floor) {
-    if (floor == 0) return 'Zemin (0)';
-    return 'Kat $floor';
+    return floors;
   }
 
   String? get _highlightedNodeId {
@@ -302,11 +266,13 @@ class _NavigationScreenState extends State<NavigationScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Fakülte Navigasyon',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+              'Elektrik-Elektronik Fakültesi',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             ),
             Text(
-              _selectedBlock.displayName,
+              _engine.isInitialized
+                  ? _engine.buildingData.floorNameFor(_selectedFloorId)
+                  : 'İç Mekan Navigasyon',
               style: TextStyle(
                 fontSize: 12,
                 color: colorScheme.primary,
@@ -400,16 +366,14 @@ class _NavigationScreenState extends State<NavigationScreen> {
           }
 
           final buildingData = _engine.buildingData;
-          final floorNodes =
-              buildingData.nodesFor(_selectedBlock, _selectedFloor);
 
           return Column(
             children: [
               _buildTopNavigationCard(),
               if (_activeRoute != null)
-                _buildRouteSegmentStrip(_activeRoute!)
+                _buildRouteFloorStrip(buildingData, _activeRoute!)
               else
-                _buildBrowseSelectors(),
+                _buildFloorSelector(buildingData),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
@@ -421,44 +385,14 @@ class _NavigationScreenState extends State<NavigationScreen> {
                         border: Border.all(color: const Color(0xFF24324B)),
                         borderRadius: BorderRadius.circular(16),
                       ),
-                      child: Stack(
-                        children: [
-                          InteractiveFloorMap(
-                            buildingData: buildingData,
-                            block: _selectedBlock,
-                            floor: _selectedFloor,
-                            floorPlanProvider: _floorPlanProvider,
-                            activeRoute: _activeRoute,
-                            highlightedNodeId: _highlightedNodeId,
-                            transformationController: _transformationController,
-                            onTransitionTap: _jumpToSegment,
-                          ),
-                          if (floorNodes.isEmpty)
-                            IgnorePointer(
-                              child: Center(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 18,
-                                    vertical: 12,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xCC162033),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: const Color(0xFF334155),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    '${_selectedBlock.shortName} • ${_floorLabel(_selectedFloor)} için henüz düğüm verisi yok',
-                                    style: const TextStyle(
-                                      color: Color(0xFF94A3B8),
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
+                      child: InteractiveFloorMap(
+                        buildingData: buildingData,
+                        floorId: _selectedFloorId,
+                        floorPlanProvider: _floorPlanProvider,
+                        activeRoute: _activeRoute,
+                        highlightedNodeId: _highlightedNodeId,
+                        transformationController: _transformationController,
+                        onFloorTransitionTap: _selectFloor,
                       ),
                     ),
                   ),
@@ -467,6 +401,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
               if (_routeError != null) _buildRouteErrorCard(_routeError!),
               if (_activeRoute != null)
                 RouteStepCards(
+                  buildingData: buildingData,
                   steps: _activeRoute!.steps,
                   currentIndex: _activeStepIndex,
                   onStepChanged: _onStepChanged,
@@ -504,6 +439,10 @@ class _NavigationScreenState extends State<NavigationScreen> {
                       iconColor: const Color(0xFF10B981),
                       placeholder: 'Neredesiniz?',
                       selectedNode: _startNode,
+                      floorName: _startNode != null && _engine.isInitialized
+                          ? _engine.buildingData
+                              .floorNameFor(_startNode!.floorId)
+                          : null,
                       onTap: _pickStartNode,
                     ),
                     const SizedBox(height: 6),
@@ -512,6 +451,9 @@ class _NavigationScreenState extends State<NavigationScreen> {
                       iconColor: const Color(0xFFF43F5E),
                       placeholder: 'Nereye Gideceksiniz?',
                       selectedNode: _endNode,
+                      floorName: _endNode != null && _engine.isInitialized
+                          ? _engine.buildingData.floorNameFor(_endNode!.floorId)
+                          : null,
                       onTap: _pickEndNode,
                     ),
                   ],
@@ -584,77 +526,54 @@ class _NavigationScreenState extends State<NavigationScreen> {
     );
   }
 
-  Widget _buildBrowseSelectors() {
-    final availableFloors = _selectedBlock.floors;
-
+  Widget _buildFloorSelector(BuildingData buildingData) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: const BoxDecoration(
         color: Color(0xFF0E1729),
-        border: Border(
-          bottom: BorderSide(color: Color(0xFF1F2D45)),
-        ),
+        border: Border(bottom: BorderSide(color: Color(0xFF1F2D45))),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                const _SelectorLabel(label: 'Blok'),
-                const SizedBox(width: 8),
-                for (final block in BlockId.values)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text('${block.name} Blok'),
-                      selected: _selectedBlock == block,
-                      onSelected: (_) => _selectBlock(block),
-                    ),
-                  ),
-              ],
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            const Text(
+              'Kat:',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF94A3B8),
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                const _SelectorLabel(label: 'Kat'),
-                const SizedBox(width: 8),
-                for (final floor in _allFloors)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(floor == 0 ? '0 (Zemin)' : '$floor'),
-                      selected: _selectedFloor == floor,
-                      onSelected: availableFloors.contains(floor)
-                          ? (_) => _selectFloor(floor)
-                          : null,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
+            const SizedBox(width: 8),
+            for (final floorId in _allFloors)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ChoiceChip(
+                  label: Text(buildingData.floorNameFor(floorId)),
+                  selected: _selectedFloorId == floorId,
+                  onSelected: (_) => _selectFloor(floorId),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildRouteSegmentStrip(NavigationRoute route) {
-    final segments = _orderedRouteSegments(route);
-    final currentKey = FloorSegmentKey(_selectedBlock, _selectedFloor);
+  Widget _buildRouteFloorStrip(
+    BuildingData buildingData,
+    NavigationRoute route,
+  ) {
+    final floors = _orderedRouteFloors(route);
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: const BoxDecoration(
         color: Color(0xFF0E1729),
-        border: Border(
-          bottom: BorderSide(color: Color(0xFF1F2D45)),
-        ),
+        border: Border(bottom: BorderSide(color: Color(0xFF1F2D45))),
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -666,13 +585,13 @@ class _NavigationScreenState extends State<NavigationScreen> {
               color: Color(0xFF2DD4BF),
             ),
             const SizedBox(width: 8),
-            for (var i = 0; i < segments.length; i++) ...[
-              _RouteSegmentChip(
-                segment: segments[i],
-                isSelected: segments[i] == currentKey,
-                onTap: () => _jumpToSegment(segments[i]),
+            for (var i = 0; i < floors.length; i++) ...[
+              _FloorSegmentChip(
+                label: buildingData.floorNameFor(floors[i]),
+                isSelected: floors[i] == _selectedFloorId,
+                onTap: () => _selectFloor(floors[i]),
               ),
-              if (i < segments.length - 1)
+              if (i < floors.length - 1)
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 6),
                   child: Text(
@@ -734,6 +653,7 @@ class _PlaceSelectorTile extends StatelessWidget {
     required this.iconColor,
     required this.placeholder,
     required this.selectedNode,
+    required this.floorName,
     required this.onTap,
   });
 
@@ -741,6 +661,7 @@ class _PlaceSelectorTile extends StatelessWidget {
   final Color iconColor;
   final String placeholder;
   final MapNode? selectedNode;
+  final String? floorName;
   final VoidCallback onTap;
 
   @override
@@ -770,7 +691,7 @@ class _PlaceSelectorTile extends StatelessWidget {
               Expanded(
                 child: Text(
                   hasValue
-                      ? '${selectedNode!.name} (${selectedNode!.block.name} · Kat ${selectedNode!.floor})'
+                      ? '${selectedNode!.label} (${floorName ?? 'Kat ${selectedNode!.floorId}'})'
                       : placeholder,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -795,14 +716,14 @@ class _PlaceSelectorTile extends StatelessWidget {
   }
 }
 
-class _RouteSegmentChip extends StatelessWidget {
-  const _RouteSegmentChip({
-    required this.segment,
+class _FloorSegmentChip extends StatelessWidget {
+  const _FloorSegmentChip({
+    required this.label,
     required this.isSelected,
     required this.onTap,
   });
 
-  final FloorSegmentKey segment;
+  final String label;
   final bool isSelected;
   final VoidCallback onTap;
 
@@ -825,34 +746,13 @@ class _RouteSegmentChip extends StatelessWidget {
             ),
           ),
           child: Text(
-            '${segment.block.name} · Kat ${segment.floor}',
+            label,
             style: TextStyle(
               fontSize: 12,
               fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
               color: isSelected ? Colors.white : const Color(0xFFCBD5E1),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SelectorLabel extends StatelessWidget {
-  const _SelectorLabel({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 38,
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: Color(0xFF94A3B8),
         ),
       ),
     );

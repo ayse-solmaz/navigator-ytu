@@ -14,8 +14,6 @@ class QrScannerScreen extends StatefulWidget {
   });
 
   final NavigationEngine engine;
-
-  /// Testlerde veya kamerasız ortamlarda kamerayı kapatmak için kullanılır.
   final bool enableCamera;
 
   @override
@@ -119,7 +117,7 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
           controller: controller,
           autofocus: true,
           decoration: const InputDecoration(
-            hintText: 'Örn: QR-F-0-ENTRANCE veya c_0_entrance',
+            hintText: 'Örn: QR_F_M1_ANA_GIRIS veya D_0_GIRIS',
             border: OutlineInputBorder(),
           ),
           onSubmitted: (val) => Navigator.of(dialogContext).pop(val),
@@ -195,12 +193,8 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                     subtitle:
                         'Bu platformda canlı kamera yerine aşağıdaki hızlı QR test çiplerini veya elle kod girişini kullanabilirsiniz.',
                   ),
-
-                // Ortada hedefleme çerçevesi
                 if (_scannerController != null)
                   const IgnorePointer(child: _ScannerTargetFrame()),
-
-                // Tanınmayan QR uyarısı
                 if (_unrecognizedMessage != null)
                   Positioned(
                     top: 16,
@@ -240,8 +234,6 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
               ],
             ),
           ),
-
-          // Alt geliştirici / elle giriş ve hızlı test paneli
           SafeArea(
             top: false,
             child: Container(
@@ -301,7 +293,7 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                               color: Color(0xFF2DD4BF),
                             ),
                             label: Text(
-                              '$code (${node.name})',
+                              '$code (${node.label})',
                               style: const TextStyle(fontSize: 12),
                             ),
                             onPressed: () => _handleRawCode(code),

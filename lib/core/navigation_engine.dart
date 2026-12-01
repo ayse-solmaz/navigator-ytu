@@ -26,7 +26,9 @@ class NavigationEngine {
   BuildingData get buildingData {
     final data = _buildingData;
     if (data == null) {
-      throw StateError('NavigationEngine henüz başlatılmadı. Önce init() çağırın.');
+      throw StateError(
+        'NavigationEngine henüz başlatılmadı. Önce init() çağırın.',
+      );
     }
     return data;
   }
@@ -34,13 +36,13 @@ class NavigationEngine {
   List<String> get validationWarnings => _validationWarnings;
 
   List<MapNode> get allPlaceNodes {
-    final sorted = List<MapNode>.of(buildingData.nodes);
+    final sorted = buildingData.nodes
+        .where((n) => n.type != NodeType.corridor)
+        .toList();
     sorted.sort((a, b) {
-      final blockCmp = a.block.index.compareTo(b.block.index);
-      if (blockCmp != 0) return blockCmp;
-      final floorCmp = a.floor.compareTo(b.floor);
+      final floorCmp = a.floorId.compareTo(b.floorId);
       if (floorCmp != 0) return floorCmp;
-      return a.name.compareTo(b.name);
+      return a.label.compareTo(b.label);
     });
     return List.unmodifiable(sorted);
   }
@@ -59,7 +61,9 @@ class NavigationEngine {
   }) {
     final finder = _pathfinder;
     if (finder == null) {
-      throw StateError('NavigationEngine henüz başlatılmadı. Önce init() çağırın.');
+      throw StateError(
+        'NavigationEngine henüz başlatılmadı. Önce init() çağırın.',
+      );
     }
     return finder.findRoute(
       startId: startId,
@@ -73,7 +77,7 @@ class NavigationEngine {
   }
 
   /// Okunan QR metnini `trim()` uygulayarak hem `node.qrCode` hem de `node.id`
-  /// alanlarıyla büyük/küçük harf duyarsız olarak eşleştirir.
+  /// alanlarıyla büyük/küçük harf duyarsız eşleştirir.
   MapNode? findNodeByQr(String rawCode) {
     final normalized = rawCode.trim().toLowerCase();
     if (normalized.isEmpty) return null;

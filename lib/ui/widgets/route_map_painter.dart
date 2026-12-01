@@ -5,64 +5,54 @@ import 'package:flutter/material.dart';
 
 import '../../core/models/graph_models.dart';
 
-class TransitionBadgeInfo {
-  const TransitionBadgeInfo({
+class FloorTransitionBadge {
+  const FloorTransitionBadge({
     required this.node,
-    required this.targetSegment,
+    required this.targetFloorId,
     required this.label,
     required this.badgeRect,
-    required this.isBlockChange,
   });
 
   final MapNode node;
-  final FloorSegmentKey targetSegment;
+  final int targetFloorId;
   final String label;
   final Rect badgeRect;
-  final bool isBlockChange;
 }
 
 class RouteMapPainter extends CustomPainter {
   RouteMapPainter({
     required this.buildingData,
-    required this.nodes,
-    required this.edges,
-    required this.block,
-    required this.floor,
+    required this.floorId,
     this.floorImage,
     this.activeRoute,
     this.highlightedNodeId,
   });
 
   final BuildingData buildingData;
-  final List<MapNode> nodes;
-  final List<MapEdge> edges;
-  final BlockId block;
-  final int floor;
+  final int floorId;
   final ui.Image? floorImage;
   final NavigationRoute? activeRoute;
   final String? highlightedNodeId;
 
-  static const double defaultAspectRatio = 16.0 / 9.0;
-  static const double _canvasPadding = 20.0;
+  static const double defaultAspectRatio = 2400.0 / 1600.0; // 3:2
+  static const double _canvasPadding = 16.0;
 
   static const Color _routeColor = Color(0xFF2DD4BF);
   static const Color _startPinColor = Color(0xFF10B981);
   static const Color _endPinColor = Color(0xFFF43F5E);
-  static const Color _floorBadgeColor = Color(0xFFF59E0B);
-  static const Color _blockBadgeColor = Color(0xFF38BDF8);
+  static const Color _transitionBadgeColor = Color(0xFFF59E0B);
 
-  /// `BoxFit.contain` mantığıyla kat planının tuval içinde kaplayacağı
-  /// sabit oranlı gerçek [Rect] alanını hesaplar.
   static Rect computeFittedRect(
     Size canvasSize,
     ui.Image? floorImage, {
+    FloorInfo? floorInfo,
     double padding = _canvasPadding,
   }) {
     final availWidth = math.max(1.0, canvasSize.width - padding * 2);
     final availHeight = math.max(1.0, canvasSize.height - padding * 2);
     final targetRatio = floorImage != null && floorImage.height > 0
         ? floorImage.width / floorImage.height
-        : defaultAspectRatio;
+        : (floorInfo?.aspectRatio ?? defaultAspectRatio);
 
     double fittedW;
     double fittedH;
@@ -88,38 +78,45 @@ class RouteMapPainter extends CustomPainter {
     );
   }
 
-  /// Seçili `(block, floor)` segmentinden bir sonraki kat veya bloğa geçiş
-  /// noktalarının rozet bilgilerini ve tıklanabilir [Rect] alanlarını hesaplar.
-  static List<TransitionBadgeInfo> computeTransitionBadges({
+  static List<FloorTransitionBadge> computeTransitionBadges({
     required Size canvasSize,
+    required BuildingData buildingData,
+    required int floorId,
     required ui.Image? floorImage,
     required NavigationRoute? activeRoute,
-    required BlockId block,
-    required int floor,
   }) {
     if (activeRoute == null || activeRoute.path.length < 2) {
       return const [];
     }
 
-    final fittedRect = computeFittedRect(canvasSize, floorImage);
-    final badges = <TransitionBadgeInfo>[];
+    final fittedRect = computeFittedRect(
+      canvasSize,
+      floorImage,
+      floorInfo: buildingData.getFloorInfo(floorId),
+    );
+    final badges = <FloorTransitionBadge>[];
     final path = activeRoute.path;
 
     for (var i = 0; i < path.length - 1; i++) {
       final curr = path[i];
       final next = path[i + 1];
-      if (curr.block != block || curr.floor != floor) continue;
-      if (next.block == block && next.floor == floor) continue;
+      if (curr.floorId != floorId || next.floorId == floorId) continue;
 
-      final isBlockChange = next.block != curr.block;
-      final label = _buildTransitionLabel(curr, next, isBlockChange);
+      final isUp = next.floorId > curr.floorId;
+      final arrow = isUp ? '↑' : '↓';
+      final verb = isUp ? 'Çık' : 'İn';
+      final targetName = buildingData.floorNameFor(next.floorId);
+      final via = (curr.type == NodeType.elevator || next.type == NodeType.elevator)
+          ? 'Asansörle'
+          : 'Merdivenle';
+      final label = '$arrow $via $targetName $verb';
 
       final textPainter = TextPainter(
         text: TextSpan(
           text: label,
           style: const TextStyle(
             color: Color(0xFF0B1120),
-            fontSize: 11.5,
+            fontSize: 11.0,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -127,28 +124,25 @@ class RouteMapPainter extends CustomPainter {
         maxLines: 1,
       )..layout();
 
-      const padH = 10.0;
-      const padV = 5.0;
+      const padH = 9.0;
+      const padV = 4.5;
       final badgeW = textPainter.width + padH * 2;
       final badgeH = textPainter.height + padV * 2;
 
       final anchor = mapToCanvas(curr, fittedRect);
       double left = anchor.dx - badgeW / 2;
-      double top = anchor.dy - badgeH - 18;
+      double top = anchor.dy - badgeH - 16;
+      if (top < 6) top = anchor.dy + 16;
 
-      if (top < 6) {
-        top = anchor.dy + 18;
-      }
       left = left.clamp(6.0, math.max(6.0, canvasSize.width - badgeW - 6));
       top = top.clamp(6.0, math.max(6.0, canvasSize.height - badgeH - 6));
 
       badges.add(
-        TransitionBadgeInfo(
+        FloorTransitionBadge(
           node: curr,
-          targetSegment: FloorSegmentKey(next.block, next.floor),
+          targetFloorId: next.floorId,
           label: label,
           badgeRect: Rect.fromLTWH(left, top, badgeW, badgeH),
-          isBlockChange: isBlockChange,
         ),
       );
     }
@@ -156,42 +150,24 @@ class RouteMapPainter extends CustomPainter {
     return badges;
   }
 
-  static String _buildTransitionLabel(
-    MapNode curr,
-    MapNode next,
-    bool isBlockChange,
-  ) {
-    if (isBlockChange) {
-      return "→ ${next.block.name} Blok'a Geç";
-    }
-    final isUp = next.floor > curr.floor;
-    final arrow = isUp ? '↑' : '↓';
-    final verb = isUp ? 'Çık' : 'İn';
-
-    if (curr.type == NodeType.elevator || next.type == NodeType.elevator) {
-      return '$arrow Asansörle ${next.floor}. Kata $verb';
-    }
-    if (curr.type == NodeType.stairs || next.type == NodeType.stairs) {
-      return '$arrow Merdivenle ${next.floor}. Kata $verb';
-    }
-    return '$arrow ${next.floor}. Kata $verb';
-  }
-
   @override
   void paint(Canvas canvas, Size size) {
-    final fittedRect = computeFittedRect(size, floorImage);
+    final floorInfo = buildingData.getFloorInfo(floorId);
+    final fittedRect = computeFittedRect(size, floorImage, floorInfo: floorInfo);
 
-    // 1. Katman: Arka plan (görsel veya mimari ızgara + filigran)
+    // 1. Arka plan (görsel veya tam kat mimari şablonu)
     _drawBackgroundLayer(canvas, fittedRect);
 
-    // 2. Katman: Yürüme koridoru bandı ve vektörel mimari oda kutuları
-    _drawCorridorBandLayer(canvas, fittedRect);
-    _drawArchitecturalRoomsLayer(canvas, fittedRect);
+    // 2. Blok kanatları, koridor bantları, ortak ana galeri ve oda kutuları
+    if (floorImage == null) {
+      _drawArchitecturalWingsAndGallery(canvas, fittedRect);
+    }
+    _drawRoomsLayer(canvas, fittedRect);
 
-    // 3. Katman: Aktif rota çizgisi ve yön okları (chevron)
+    // 3. Aktif rota çizgisi ve yön okları
     _drawActiveRouteLayer(canvas, fittedRect);
 
-    // 4. Katman: Özel işaretçiler (Aktif adım, Başlangıç, Hedef, Geçiş Rozetleri)
+    // 4. Özel işaretçiler (Aktif adım, Başlangıç, Hedef, Kat geçiş rozetleri)
     _drawPinsAndBadgesLayer(canvas, size, fittedRect);
   }
 
@@ -215,66 +191,29 @@ class RouteMapPainter extends CustomPainter {
       );
       canvas.restore();
     } else {
-      canvas.drawRRect(
-        rrect,
-        Paint()..color = const Color(0xFF0E172A),
-      );
+      canvas.drawRRect(rrect, Paint()..color = const Color(0xFF0C1426));
 
       canvas.save();
       canvas.clipRRect(rrect);
-
-      final minorGridPaint = Paint()
+      final gridPaint = Paint()
         ..color = const Color(0xFF15223B)
-        ..strokeWidth = 0.75;
-      final majorGridPaint = Paint()
-        ..color = const Color(0xFF1D2F4F)
-        ..strokeWidth = 1.1;
-
-      const divisionsX = 16;
-      const divisionsY = 9;
-      final stepX = fittedRect.width / divisionsX;
-      final stepY = fittedRect.height / divisionsY;
-
-      for (var i = 1; i < divisionsX; i++) {
-        final x = fittedRect.left + stepX * i;
+        ..strokeWidth = 0.7;
+      for (var i = 1; i < 24; i++) {
+        final x = fittedRect.left + fittedRect.width * (i / 24);
         canvas.drawLine(
           Offset(x, fittedRect.top),
           Offset(x, fittedRect.bottom),
-          i % 4 == 0 ? majorGridPaint : minorGridPaint,
+          gridPaint,
         );
       }
-      for (var j = 1; j < divisionsY; j++) {
-        final y = fittedRect.top + stepY * j;
+      for (var j = 1; j < 16; j++) {
+        final y = fittedRect.top + fittedRect.height * (j / 16);
         canvas.drawLine(
           Offset(fittedRect.left, y),
           Offset(fittedRect.right, y),
-          j % 3 == 0 ? majorGridPaint : minorGridPaint,
+          gridPaint,
         );
       }
-
-      // Blok / Kat filigranı
-      final floorText = floor == 0 ? 'ZEMİN KAT (0)' : 'KAT $floor';
-      final watermark = TextPainter(
-        text: TextSpan(
-          text: '${block.name} BLOK • $floorText',
-          style: TextStyle(
-            color: const Color(0xFF38BDF8).withValues(alpha: 0.08),
-            fontSize: math.max(16.0, fittedRect.width * 0.042),
-            fontWeight: FontWeight.w800,
-            letterSpacing: 2.0,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-
-      watermark.paint(
-        canvas,
-        Offset(
-          fittedRect.center.dx - watermark.width / 2,
-          fittedRect.top + 8,
-        ),
-      );
-
       canvas.restore();
     }
 
@@ -283,140 +222,188 @@ class RouteMapPainter extends CustomPainter {
       Paint()
         ..color = const Color(0xFF2D4063)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6,
+        ..strokeWidth = 1.5,
     );
   }
 
-  void _drawCorridorBandLayer(Canvas canvas, Rect fittedRect) {
-    if (nodes.isEmpty) return;
+  void _drawArchitecturalWingsAndGallery(Canvas canvas, Rect fittedRect) {
+    // 4 blok kanadı (üstten alta: D -> C -> B -> A)
+    const wings = <(BlockId, double, double, double)>[
+      (BlockId.D, 0.045, 0.245, 0.145),
+      (BlockId.C, 0.275, 0.475, 0.375),
+      (BlockId.B, 0.515, 0.715, 0.615),
+      (BlockId.A, 0.755, 0.955, 0.855),
+    ];
 
-    // Koridor bandını oluşturan yatay omurga düğümleri (y ≈ 0.50 veya koridor/merdiven/asansör/giriş)
-    final spineNodes = nodes
-        .where(
-          (n) =>
-              n.type == NodeType.corridor ||
-              n.type == NodeType.entrance ||
-              n.type == NodeType.stairs ||
-              n.type == NodeType.elevator,
-        )
-        .toList();
-
-    if (spineNodes.length >= 2) {
-      double minX = 1.0;
-      double maxX = 0.0;
-      double sumY = 0.0;
-      for (final n in spineNodes) {
-        if (n.x < minX) minX = n.x;
-        if (n.x > maxX) maxX = n.x;
-        sumY += n.y;
-      }
-      final avgY = sumY / spineNodes.length;
-      final bandHeight = math.max(24.0, fittedRect.height * 0.14);
-      final left = fittedRect.left + math.max(0.03, minX - 0.03) * fittedRect.width;
-      final right =
-          fittedRect.left + math.min(0.97, maxX + 0.03) * fittedRect.width;
-      final centerY = fittedRect.top + avgY * fittedRect.height;
-
-      final corridorRect = Rect.fromLTRB(
-        left,
-        centerY - bandHeight / 2,
-        right,
-        centerY + bandHeight / 2,
+    for (final (block, topF, botF, corF) in wings) {
+      final wingRect = Rect.fromLTRB(
+        fittedRect.left + fittedRect.width * 0.025,
+        fittedRect.top + fittedRect.height * topF,
+        fittedRect.left + fittedRect.width * 0.785,
+        fittedRect.top + fittedRect.height * botF,
       );
-      final rrect =
-          RRect.fromRectAndRadius(corridorRect, const Radius.circular(8));
+      final wingRRect =
+          RRect.fromRectAndRadius(wingRect, const Radius.circular(8));
 
       canvas.drawRRect(
-        rrect,
-        Paint()..color = const Color(0xFF1B2B46).withValues(alpha: 0.85),
+        wingRRect,
+        Paint()..color = const Color(0xFF111D34).withValues(alpha: 0.72),
       );
       canvas.drawRRect(
-        rrect,
+        wingRRect,
         Paint()
-          ..color = const Color(0xFF3B5278)
+          ..color = const Color(0xFF243757)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2,
+          ..strokeWidth = 1.1,
       );
 
-      // Koridor orta kılavuz çizgisi
-      final dashPaint = Paint()
-        ..color = const Color(0xFF475569).withValues(alpha: 0.45)
-        ..strokeWidth = 1.0;
-      canvas.drawLine(
-        Offset(left + 10, centerY),
-        Offset(right - 10, centerY),
-        dashPaint,
+      // Yatay koridor bandı
+      final corY = fittedRect.top + fittedRect.height * corF;
+      final corH = math.max(10.0, fittedRect.height * 0.044);
+      final corRect = Rect.fromLTRB(
+        wingRect.left + 6,
+        corY - corH / 2,
+        wingRect.right - 2,
+        corY + corH / 2,
       );
-    } else if (edges.isNotEmpty) {
-      final edgePaint = Paint()
-        ..color = const Color(0xFF334155)
-        ..strokeWidth = 2.0
-        ..strokeCap = StrokeCap.round;
-      for (final edge in edges) {
-        final fromNode = buildingData.getNodeById(edge.from);
-        final toNode = buildingData.getNodeById(edge.to);
-        if (fromNode == null || toNode == null) continue;
-        canvas.drawLine(
-          mapToCanvas(fromNode, fittedRect),
-          mapToCanvas(toNode, fittedRect),
-          edgePaint,
-        );
-      }
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(corRect, const Radius.circular(4)),
+        Paint()..color = const Color(0xFF1D2F4E),
+      );
+
+      // Sol üst kanat etiketi (D BLOK, C BLOK, B BLOK, A BLOK)
+      final tag = TextPainter(
+        text: TextSpan(
+          text: '${block.name} BLOK',
+          style: TextStyle(
+            color: const Color(0xFF38BDF8).withValues(alpha: 0.85),
+            fontSize: math.max(8.5, fittedRect.height * 0.022),
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tag.paint(canvas, Offset(wingRect.left + 6, wingRect.top + 3));
+    }
+
+    // Ortak Ana Galeri (yalnızca Bodrum Kat -1 ve Zemin Kat 0)
+    if (floorId == -1 || floorId == 0) {
+      final galleryRect = Rect.fromLTRB(
+        fittedRect.left + fittedRect.width * 0.79,
+        fittedRect.top + fittedRect.height * 0.08,
+        fittedRect.left + fittedRect.width * 0.975,
+        fittedRect.top + fittedRect.height * 0.92,
+      );
+      final galRRect =
+          RRect.fromRectAndRadius(galleryRect, const Radius.circular(10));
+      canvas.drawRRect(
+        galRRect,
+        Paint()..color = const Color(0xFF162542).withValues(alpha: 0.85),
+      );
+      canvas.drawRRect(
+        galRRect,
+        Paint()
+          ..color = const Color(0xFF38BDF8).withValues(alpha: 0.45)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.3,
+      );
+
+      // Dikey galeri yürüme koridoru
+      final galSpineX = fittedRect.left + fittedRect.width * 0.83;
+      final galSpineW = math.max(12.0, fittedRect.width * 0.026);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(
+            galSpineX - galSpineW / 2,
+            fittedRect.top + fittedRect.height * 0.13,
+            galSpineX + galSpineW / 2,
+            fittedRect.top + fittedRect.height * 0.87,
+          ),
+          const Radius.circular(5),
+        ),
+        Paint()..color = const Color(0xFF1E3254),
+      );
+
+      final galTitle = TextPainter(
+        text: TextSpan(
+          text: 'ORTAK ANA GALERİ',
+          style: TextStyle(
+            color: const Color(0xFF38BDF8).withValues(alpha: 0.8),
+            fontSize: math.max(8.0, fittedRect.height * 0.02),
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.5,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      galTitle.paint(
+        canvas,
+        Offset(galleryRect.center.dx - galTitle.width / 2, galleryRect.top + 5),
+      );
     }
   }
 
-  void _drawArchitecturalRoomsLayer(Canvas canvas, Rect fittedRect) {
+  void _drawRoomsLayer(Canvas canvas, Rect fittedRect) {
+    final floorNodes = buildingData.nodesForFloor(floorId);
     final hasRoute = activeRoute != null;
-    final segmentNodes =
-        activeRoute?.pathBySegment[FloorSegmentKey(block, floor)] ??
-            const <MapNode>[];
-    final routeNodeIds = {for (final n in segmentNodes) n.id};
+    final routeNodesOnFloor =
+        activeRoute?.pathByFloor[floorId] ?? const <MapNode>[];
+    final routeNodeIds = {for (final n in routeNodesOnFloor) n.id};
 
-    final drawableNodes =
-        nodes.where((n) => n.type != NodeType.corridor).toList(growable: false);
+    final drawableNodes = floorNodes
+        .where((n) => n.type != NodeType.corridor)
+        .toList(growable: false);
 
-    // Aynı satırdaki en yakın yatay komşuya göre çakışmayan kutu genişliği hesapla
     for (final node in drawableNodes) {
       final center = mapToCanvas(node, fittedRect);
       final isOnRoute = routeNodeIds.contains(node.id);
-      final isTechnical = _isTechnicalType(node.type);
+      final isGalleryUnit = node.block == null && node.x > 0.88;
+      final isTechnical = node.type == NodeType.stairs ||
+          node.type == NodeType.elevator ||
+          node.type == NodeType.wc ||
+          node.type == NodeType.entrance;
 
-      double minNeighborDx = fittedRect.width * 0.14;
+      double minDx = fittedRect.width * 0.08;
       for (final other in drawableNodes) {
         if (other.id == node.id) continue;
-        if ((other.y - node.y).abs() < 0.08) {
+        if ((other.y - node.y).abs() < 0.04) {
           final dx = (other.x - node.x).abs() * fittedRect.width;
-          if (dx > 1.0 && dx < minNeighborDx) {
-            minNeighborDx = dx;
+          if (dx > 1.0 && dx < minDx) {
+            minDx = dx;
           }
         }
       }
 
-      final boxWidth = isTechnical
-          ? math.min(math.max(26.0, fittedRect.width * 0.064), minNeighborDx * 0.90)
-          : math.min(math.max(11.0, minNeighborDx * 0.90), fittedRect.width * 0.13);
-      final boxHeight = isTechnical
-          ? math.max(20.0, fittedRect.height * 0.11)
-          : math.max(26.0, fittedRect.height * 0.21);
+      final double boxW;
+      final double boxH;
+      if (isGalleryUnit) {
+        boxW = math.max(38.0, fittedRect.width * 0.082);
+        boxH = math.max(20.0, fittedRect.height * 0.075);
+      } else if (isTechnical) {
+        boxW = math.min(
+          math.max(16.0, fittedRect.width * 0.036),
+          minDx * 0.90,
+        );
+        boxH = math.max(12.0, fittedRect.height * 0.036);
+      } else {
+        boxW = math.min(
+          math.max(9.0, minDx * 0.88),
+          fittedRect.width * 0.068,
+        );
+        boxH = math.max(13.0, fittedRect.height * 0.052);
+      }
 
-      final rect = Rect.fromCenter(
-        center: center,
-        width: boxWidth,
-        height: boxHeight,
-      );
-      final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(6));
+      final rect = Rect.fromCenter(center: center, width: boxW, height: boxH);
+      final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(4));
 
       final palette = _roomPalette(node.type);
-      final fillAlpha = hasRoute && !isOnRoute ? 0.14 : 0.24;
+      final fillAlpha = hasRoute && !isOnRoute ? 0.14 : 0.28;
       final borderAlpha = hasRoute && !isOnRoute ? 0.45 : 0.95;
 
-      // Oda dolgusu
       canvas.drawRRect(
         rrect,
         Paint()..color = palette.fill.withValues(alpha: fillAlpha),
       );
-
-      // Oda duvar çerçevesi
       canvas.drawRRect(
         rrect,
         Paint()
@@ -424,27 +411,17 @@ class RouteMapPainter extends CustomPainter {
               ? _routeColor
               : palette.border.withValues(alpha: borderAlpha)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = isOnRoute
-              ? 2.2
-              : (node.type == NodeType.staffElevator ? 2.0 : 1.2),
+          ..strokeWidth = isOnRoute ? 2.0 : 1.0,
       );
 
-      // Personel asansörü için kırmızı yasak / kilit rozeti
-      if (node.type == NodeType.staffElevator) {
-        _drawStaffElevatorLock(canvas, rect);
-      } else if (node.type == NodeType.stairs) {
-        _drawStairsGlyph(canvas, rect, palette.border);
-      }
-
-      // Oda kodu etiketi
       final shortLabel = _shortCodeForBox(node);
-      final fontSize = boxWidth < 20
-          ? 5.8
-          : boxWidth < 30
-              ? 7.2
-              : boxWidth < 42
-                  ? 8.5
-                  : 9.8;
+      final fontSize = isGalleryUnit
+          ? math.max(7.0, fittedRect.height * 0.017)
+          : boxW < 18
+              ? 4.8
+              : boxW < 28
+                  ? 6.2
+                  : 7.4;
 
       final labelPainter = TextPainter(
         text: TextSpan(
@@ -460,97 +437,44 @@ class RouteMapPainter extends CustomPainter {
         ),
         textAlign: TextAlign.center,
         textDirection: TextDirection.ltr,
-        maxLines: 2,
+        maxLines: isGalleryUnit ? 2 : 1,
         ellipsis: '…',
-      )..layout(maxWidth: math.max(12.0, boxWidth - 4));
-
-      final textOffsetY = node.type == NodeType.staffElevator
-          ? rect.bottom - labelPainter.height - 2
-          : center.dy - labelPainter.height / 2;
+      )..layout(maxWidth: math.max(8.0, boxW - 3));
 
       labelPainter.paint(
         canvas,
-        Offset(center.dx - labelPainter.width / 2, textOffsetY),
+        Offset(
+          center.dx - labelPainter.width / 2,
+          center.dy - labelPainter.height / 2,
+        ),
       );
     }
   }
 
-  void _drawStaffElevatorLock(Canvas canvas, Rect rect) {
-    final cx = rect.center.dx;
-    final cy = rect.top + 8.5;
-    final lockPaint = Paint()
-      ..color = const Color(0xFFF43F5E)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4;
-
-    // Kilit kemeri
-    canvas.drawArc(
-      Rect.fromCenter(center: Offset(cx, cy - 1.5), width: 6, height: 6),
-      math.pi,
-      math.pi,
-      false,
-      lockPaint,
-    );
-    // Kilit gövdesi
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(cx, cy + 2.5), width: 8, height: 5.5),
-        const Radius.circular(1.5),
-      ),
-      Paint()..color = const Color(0xFFF43F5E),
-    );
-  }
-
-  void _drawStairsGlyph(Canvas canvas, Rect rect, Color color) {
-    final p = Paint()
-      ..color = color.withValues(alpha: 0.32)
-      ..strokeWidth = 1.1;
-    final left = rect.left + 4;
-    final top = rect.top + 4;
-    for (var i = 0; i < 3; i++) {
-      final y = top + i * 3.0;
-      canvas.drawLine(Offset(left, y), Offset(left + 7 - i * 1.5, y), p);
-    }
-  }
-
-  bool _isTechnicalType(NodeType type) {
-    return type == NodeType.stairs ||
-        type == NodeType.elevator ||
-        type == NodeType.staffElevator ||
-        type == NodeType.wc ||
-        type == NodeType.entrance;
-  }
-
   String _shortCodeForBox(MapNode node) {
+    if (node.id == 'F_M1_ANA_GIRIS') return 'ANA GİRİŞ';
     switch (node.type) {
       case NodeType.wc:
         return 'WC';
       case NodeType.entrance:
-        return node.block == BlockId.F ? 'GİRİŞ' : 'ÇIKIŞ';
+        return 'GİRİŞ';
       case NodeType.stairs:
-        return node.name.contains('2') ? 'M2' : 'M1';
+        return node.id.endsWith('_M2') ? 'M2' : 'M1';
       case NodeType.elevator:
-        return 'ASANSÖR';
-      case NodeType.staffElevator:
-        return 'PERS.';
+        return 'AS';
       default:
         break;
     }
-
-    // "C-334 Laboratuvarı" -> "C-334", "Böl. Bşk. B-101" -> "B-101"
-    final codeMatch = RegExp(r'[A-F]{1,2}-[A-Z]?\d+[A-Z]?').firstMatch(node.name);
-    if (codeMatch != null) {
-      return codeMatch.group(0)!;
-    }
-    if (node.name.length <= 12) return node.name;
-    return '${node.name.substring(0, 10)}…';
+    final codeMatch = RegExp(r'[A-D]-[A-Z]?\d+[A-Z]?').firstMatch(node.label);
+    if (codeMatch != null) return codeMatch.group(0)!;
+    if (node.label.length <= 16) return node.label;
+    return '${node.label.substring(0, 14)}…';
   }
 
   ({Color fill, Color border}) _roomPalette(NodeType type) {
     switch (type) {
       case NodeType.room:
       case NodeType.amfi:
-      case NodeType.canteen:
         return (
           fill: const Color(0xFFF59E0B),
           border: const Color(0xFFFBBF24),
@@ -581,11 +505,6 @@ class RouteMapPainter extends CustomPainter {
           fill: const Color(0xFF06B6D4),
           border: const Color(0xFF22D3EE),
         );
-      case NodeType.staffElevator:
-        return (
-          fill: const Color(0xFFF43F5E),
-          border: const Color(0xFFFB7185),
-        );
       case NodeType.wc:
         return (
           fill: const Color(0xFF0EA5E9),
@@ -610,29 +529,24 @@ class RouteMapPainter extends CustomPainter {
 
     final glowPaint = Paint()
       ..color = _routeColor.withValues(alpha: 0.30)
-      ..strokeWidth = 12.0
+      ..strokeWidth = 10.0
       ..strokeCap = StrokeCap.round;
 
     final outlinePaint = Paint()
       ..color = const Color(0xFF082F49)
-      ..strokeWidth = 7.0
+      ..strokeWidth = 6.0
       ..strokeCap = StrokeCap.round;
 
     final corePaint = Paint()
       ..color = _routeColor
-      ..strokeWidth = 4.2
+      ..strokeWidth = 3.6
       ..strokeCap = StrokeCap.round;
 
     final path = route.path;
     for (var i = 1; i < path.length; i++) {
       final prev = path[i - 1];
       final curr = path[i];
-      if (prev.block != block ||
-          prev.floor != floor ||
-          curr.block != block ||
-          curr.floor != floor) {
-        continue;
-      }
+      if (prev.floorId != floorId || curr.floorId != floorId) continue;
 
       final p1 = mapToCanvas(prev, fittedRect);
       final p2 = mapToCanvas(curr, fittedRect);
@@ -656,26 +570,25 @@ class RouteMapPainter extends CustomPainter {
     canvas.rotate(angle);
 
     final chevronPath = Path()
-      ..moveTo(-5.0, -5.0)
-      ..lineTo(4.0, 0.0)
-      ..lineTo(-5.0, 5.0);
+      ..moveTo(-4.5, -4.5)
+      ..lineTo(3.5, 0.0)
+      ..lineTo(-4.5, 4.5);
 
     canvas.drawPath(
       chevronPath,
       Paint()
         ..color = const Color(0xFF082F49)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 4.0
+        ..strokeWidth = 3.6
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
-
     canvas.drawPath(
       chevronPath,
       Paint()
         ..color = Colors.white
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.1
+        ..strokeWidth = 1.9
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
@@ -694,60 +607,54 @@ class RouteMapPainter extends CustomPainter {
     final startNode = route.path.first;
     final endNode = route.path.last;
 
-    // Aktif adım düğümü vurgusu
     if (highlightedNodeId != null) {
       final activeNode = buildingData.getNodeById(highlightedNodeId!);
-      if (activeNode != null &&
-          activeNode.block == block &&
-          activeNode.floor == floor) {
+      if (activeNode != null && activeNode.floorId == floorId) {
         final center = mapToCanvas(activeNode, fittedRect);
         canvas.drawCircle(
           center,
-          24.0,
-          Paint()..color = const Color(0xFF38BDF8).withValues(alpha: 0.22),
+          20.0,
+          Paint()..color = const Color(0xFF38BDF8).withValues(alpha: 0.24),
         );
         canvas.drawCircle(
           center,
-          19.0,
+          16.0,
           Paint()
             ..color = const Color(0xFF38BDF8)
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.4,
+            ..strokeWidth = 2.2,
         );
       }
     }
 
-    // Başlangıç pini
-    if (startNode.block == block && startNode.floor == floor) {
+    if (startNode.floorId == floorId) {
       _drawEndpointPin(
         canvas: canvas,
         center: mapToCanvas(startNode, fittedRect),
         canvasSize: canvasSize,
         color: _startPinColor,
         tag: 'BAŞLANGIÇ',
-        subtitle: startNode.name,
+        subtitle: startNode.label,
       );
     }
 
-    // Hedef pini
-    if (endNode.block == block && endNode.floor == floor) {
+    if (endNode.floorId == floorId) {
       _drawEndpointPin(
         canvas: canvas,
         center: mapToCanvas(endNode, fittedRect),
         canvasSize: canvasSize,
         color: _endPinColor,
         tag: 'HEDEF',
-        subtitle: endNode.name,
+        subtitle: endNode.label,
       );
     }
 
-    // Kat / Blok geçiş rozetleri
     final badges = computeTransitionBadges(
       canvasSize: canvasSize,
+      buildingData: buildingData,
+      floorId: floorId,
       floorImage: floorImage,
       activeRoute: route,
-      block: block,
-      floor: floor,
     );
 
     for (final badge in badges) {
@@ -765,19 +672,19 @@ class RouteMapPainter extends CustomPainter {
   }) {
     canvas.drawCircle(
       center,
-      16.0,
+      14.0,
       Paint()..color = color.withValues(alpha: 0.28),
     );
-    canvas.drawCircle(center, 9.0, Paint()..color = color);
+    canvas.drawCircle(center, 8.0, Paint()..color = color);
     canvas.drawCircle(
       center,
-      9.0,
+      8.0,
       Paint()
         ..color = Colors.white
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.4,
+        ..strokeWidth = 2.2,
     );
-    canvas.drawCircle(center, 3.0, Paint()..color = Colors.white);
+    canvas.drawCircle(center, 2.5, Paint()..color = Colors.white);
 
     final labelPainter = TextPainter(
       text: TextSpan(
@@ -786,7 +693,7 @@ class RouteMapPainter extends CustomPainter {
             text: '$tag  ',
             style: TextStyle(
               color: color,
-              fontSize: 10.5,
+              fontSize: 10.0,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.4,
             ),
@@ -795,7 +702,7 @@ class RouteMapPainter extends CustomPainter {
             text: subtitle,
             style: const TextStyle(
               color: Color(0xFFF8FAFC),
-              fontSize: 11.0,
+              fontSize: 10.5,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -803,7 +710,7 @@ class RouteMapPainter extends CustomPainter {
       ),
       textDirection: TextDirection.ltr,
       maxLines: 1,
-    )..layout(maxWidth: 200);
+    )..layout(maxWidth: 210);
 
     const padH = 8.0;
     const padV = 4.0;
@@ -811,9 +718,9 @@ class RouteMapPainter extends CustomPainter {
     final boxH = labelPainter.height + padV * 2;
 
     double left = center.dx - boxW / 2;
-    double top = center.dy + 14;
+    double top = center.dy + 13;
     if (top + boxH > canvasSize.height - 6) {
-      top = center.dy - boxH - 14;
+      top = center.dy - boxH - 13;
     }
     left = left.clamp(6.0, math.max(6.0, canvasSize.width - boxW - 6));
     top = top.clamp(6.0, math.max(6.0, canvasSize.height - boxH - 6));
@@ -831,31 +738,29 @@ class RouteMapPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.4,
     );
-
     labelPainter.paint(canvas, Offset(left + padH, top + padV));
   }
 
   void _drawTransitionBadge(
     Canvas canvas,
-    TransitionBadgeInfo badge,
+    FloorTransitionBadge badge,
     Rect fittedRect,
   ) {
-    final accent = badge.isBlockChange ? _blockBadgeColor : _floorBadgeColor;
     final anchor = mapToCanvas(badge.node, fittedRect);
 
     canvas.drawCircle(
       anchor,
-      13.0,
-      Paint()..color = accent.withValues(alpha: 0.3),
+      11.0,
+      Paint()..color = _transitionBadgeColor.withValues(alpha: 0.32),
     );
-    canvas.drawCircle(anchor, 7.5, Paint()..color = accent);
+    canvas.drawCircle(anchor, 6.5, Paint()..color = _transitionBadgeColor);
     canvas.drawCircle(
       anchor,
-      7.5,
+      6.5,
       Paint()
         ..color = Colors.white
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0,
+        ..strokeWidth = 1.8,
     );
 
     final badgeAttach = Offset(
@@ -868,27 +773,25 @@ class RouteMapPainter extends CustomPainter {
       anchor,
       badgeAttach,
       Paint()
-        ..color = accent
-        ..strokeWidth = 1.6,
+        ..color = _transitionBadgeColor
+        ..strokeWidth = 1.5,
     );
 
     final rrect = RRect.fromRectAndRadius(
       badge.badgeRect,
       const Radius.circular(999),
     );
-
     canvas.drawRRect(
       rrect.shift(const Offset(0, 2)),
       Paint()..color = Colors.black.withValues(alpha: 0.45),
     );
-
-    canvas.drawRRect(rrect, Paint()..color = accent);
+    canvas.drawRRect(rrect, Paint()..color = _transitionBadgeColor);
     canvas.drawRRect(
       rrect,
       Paint()
         ..color = Colors.white.withValues(alpha: 0.85)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2,
+        ..strokeWidth = 1.1,
     );
 
     final textPainter = TextPainter(
@@ -896,7 +799,7 @@ class RouteMapPainter extends CustomPainter {
         text: badge.label,
         style: const TextStyle(
           color: Color(0xFF0B1120),
-          fontSize: 11.5,
+          fontSize: 11.0,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -915,10 +818,7 @@ class RouteMapPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant RouteMapPainter oldDelegate) {
-    return oldDelegate.block != block ||
-        oldDelegate.floor != floor ||
-        oldDelegate.nodes != nodes ||
-        oldDelegate.edges != edges ||
+    return oldDelegate.floorId != floorId ||
         oldDelegate.floorImage != floorImage ||
         oldDelegate.activeRoute != activeRoute ||
         oldDelegate.highlightedNodeId != highlightedNodeId;

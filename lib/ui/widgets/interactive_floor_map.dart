@@ -10,22 +10,20 @@ class InteractiveFloorMap extends StatefulWidget {
   const InteractiveFloorMap({
     super.key,
     required this.buildingData,
-    required this.block,
-    required this.floor,
+    required this.floorId,
     required this.floorPlanProvider,
     this.activeRoute,
     this.highlightedNodeId,
-    this.onTransitionTap,
+    this.onFloorTransitionTap,
     this.transformationController,
   });
 
   final BuildingData buildingData;
-  final BlockId block;
-  final int floor;
+  final int floorId;
   final FloorPlanProvider floorPlanProvider;
   final NavigationRoute? activeRoute;
   final String? highlightedNodeId;
-  final ValueChanged<FloorSegmentKey>? onTransitionTap;
+  final ValueChanged<int>? onFloorTransitionTap;
   final TransformationController? transformationController;
 
   @override
@@ -45,8 +43,7 @@ class _InteractiveFloorMapState extends State<InteractiveFloorMap> {
   @override
   void didUpdateWidget(covariant InteractiveFloorMap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.block != widget.block ||
-        oldWidget.floor != widget.floor ||
+    if (oldWidget.floorId != widget.floorId ||
         oldWidget.floorPlanProvider != widget.floorPlanProvider) {
       _loadCurrentFloorImage();
     }
@@ -54,9 +51,10 @@ class _InteractiveFloorMapState extends State<InteractiveFloorMap> {
 
   Future<void> _loadCurrentFloorImage() async {
     final token = ++_loadToken;
+    final floorInfo = widget.buildingData.getFloorInfo(widget.floorId);
     final image = await widget.floorPlanProvider.loadFloorImage(
-      widget.block,
-      widget.floor,
+      widget.floorId,
+      floorInfo: floorInfo,
     );
     if (!mounted || token != _loadToken) return;
     setState(() {
@@ -65,22 +63,21 @@ class _InteractiveFloorMapState extends State<InteractiveFloorMap> {
   }
 
   void _handleTapUp(TapUpDetails details, Size canvasSize) {
-    final onTransitionTap = widget.onTransitionTap;
-    if (onTransitionTap == null || widget.activeRoute == null) return;
+    final onFloorTransitionTap = widget.onFloorTransitionTap;
+    if (onFloorTransitionTap == null || widget.activeRoute == null) return;
 
     final badges = RouteMapPainter.computeTransitionBadges(
       canvasSize: canvasSize,
+      buildingData: widget.buildingData,
+      floorId: widget.floorId,
       floorImage: _floorImage,
       activeRoute: widget.activeRoute,
-      block: widget.block,
-      floor: widget.floor,
     );
 
     final tapPos = details.localPosition;
     for (final badge in badges) {
-      // Dokunma kolaylığı için rozet alanını küçük bir pay ile genişlet
       if (badge.badgeRect.inflate(6.0).contains(tapPos)) {
-        onTransitionTap(badge.targetSegment);
+        onFloorTransitionTap(badge.targetFloorId);
         return;
       }
     }
@@ -88,10 +85,6 @@ class _InteractiveFloorMapState extends State<InteractiveFloorMap> {
 
   @override
   Widget build(BuildContext context) {
-    final floorNodes = widget.buildingData.nodesFor(widget.block, widget.floor);
-    final floorEdges =
-        widget.buildingData.intraFloorEdgesFor(widget.block, widget.floor);
-
     return InteractiveViewer(
       transformationController: widget.transformationController,
       minScale: 0.8,
@@ -111,10 +104,7 @@ class _InteractiveFloorMapState extends State<InteractiveFloorMap> {
               size: canvasSize,
               painter: RouteMapPainter(
                 buildingData: widget.buildingData,
-                nodes: floorNodes,
-                edges: floorEdges,
-                block: widget.block,
-                floor: widget.floor,
+                floorId: widget.floorId,
                 floorImage: _floorImage,
                 activeRoute: widget.activeRoute,
                 highlightedNodeId: widget.highlightedNodeId,

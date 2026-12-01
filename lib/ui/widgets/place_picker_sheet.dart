@@ -104,11 +104,6 @@ class _PlacePickerSheetState extends State<PlacePickerSheet> {
     Navigator.of(context).pop<MapNode>(scannedNode);
   }
 
-  String _formatFloor(int floor) {
-    if (floor == 0) return 'Zemin Kat';
-    return '$floor. Kat';
-  }
-
   IconData _iconForType(NodeType type) {
     switch (type) {
       case NodeType.room:
@@ -123,14 +118,10 @@ class _PlacePickerSheetState extends State<PlacePickerSheet> {
         return Icons.stairs_rounded;
       case NodeType.elevator:
         return Icons.elevator_rounded;
-      case NodeType.staffElevator:
-        return Icons.lock_rounded;
       case NodeType.entrance:
         return Icons.door_front_door_rounded;
       case NodeType.wc:
         return Icons.wc_rounded;
-      case NodeType.canteen:
-        return Icons.local_cafe_rounded;
       case NodeType.conference:
         return Icons.campaign_rounded;
       case NodeType.corridor:
@@ -144,28 +135,22 @@ class _PlacePickerSheetState extends State<PlacePickerSheet> {
       case NodeType.entrance:
         return const Color(0xFF10B981);
       case NodeType.room:
-        return const Color(0xFF38BDF8);
-      case NodeType.lab:
-        return const Color(0xFF60A5FA);
       case NodeType.amfi:
-        return const Color(0xFF818CF8);
-      case NodeType.office:
-        return const Color(0xFFA78BFA);
-      case NodeType.stairs:
         return const Color(0xFFF59E0B);
+      case NodeType.lab:
+        return const Color(0xFF2DD4BF);
+      case NodeType.office:
+      case NodeType.conference:
+        return const Color(0xFFFB923C);
+      case NodeType.stairs:
+        return const Color(0xFF38BDF8);
       case NodeType.elevator:
         return const Color(0xFF22D3EE);
-      case NodeType.staffElevator:
-        return const Color(0xFFF43F5E);
       case NodeType.wc:
-        return const Color(0xFF2DD4BF);
-      case NodeType.canteen:
-        return const Color(0xFFFB923C);
-      case NodeType.conference:
-        return const Color(0xFFE879F9);
+        return const Color(0xFF0EA5E9);
       case NodeType.corridor:
       case NodeType.other:
-        return const Color(0xFF94A3B8);
+        return const Color(0xFFC084FC);
     }
   }
 
@@ -175,10 +160,10 @@ class _PlacePickerSheetState extends State<PlacePickerSheet> {
       _searchController.text,
       category: _selectedCategory,
     );
+    final building = widget.engine.buildingData;
 
     return Column(
       children: [
-        // Üst başlık
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
           child: Row(
@@ -211,8 +196,6 @@ class _PlacePickerSheetState extends State<PlacePickerSheet> {
             ],
           ),
         ),
-
-        // Arama kutusu
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: TextField(
@@ -220,8 +203,9 @@ class _PlacePickerSheetState extends State<PlacePickerSheet> {
             autofocus: true,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              hintText: 'Derslik, laboratuvar, kantin ara (örn: c106)...',
-              hintStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 13),
+              hintText: 'Derslik, lab, dekanlık, idari ara (örn: c334)...',
+              hintStyle:
+                  const TextStyle(color: Color(0xFF64748B), fontSize: 13),
               prefixIcon: const Icon(Icons.search_rounded, size: 20),
               suffixIcon: _searchController.text.isNotEmpty
                   ? IconButton(
@@ -253,9 +237,7 @@ class _PlacePickerSheetState extends State<PlacePickerSheet> {
             ),
           ),
         ),
-
-        // Başlangıç seçiminde QR ile konum belirleme butonu
-        if (widget.isStartSelection) ...[
+        if (widget.isStartSelection)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
             child: SizedBox(
@@ -279,9 +261,6 @@ class _PlacePickerSheetState extends State<PlacePickerSheet> {
               ),
             ),
           ),
-        ],
-
-        // Kategori filtre çipleri
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
           child: SizedBox(
@@ -304,10 +283,7 @@ class _PlacePickerSheetState extends State<PlacePickerSheet> {
             ),
           ),
         ),
-
         const Divider(height: 1, color: Color(0xFF1F2D45)),
-
-        // Sonuç listesi
         Expanded(
           child: results.isEmpty
               ? const Center(
@@ -355,11 +331,14 @@ class _PlacePickerSheetState extends State<PlacePickerSheet> {
                             color: accent.withValues(alpha: 0.45),
                           ),
                         ),
-                        child: Icon(_iconForType(node.type),
-                            size: 18, color: accent),
+                        child: Icon(
+                          _iconForType(node.type),
+                          size: 18,
+                          color: accent,
+                        ),
                       ),
                       title: Text(
-                        node.name,
+                        node.label,
                         style: const TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,
@@ -367,7 +346,7 @@ class _PlacePickerSheetState extends State<PlacePickerSheet> {
                         ),
                       ),
                       subtitle: Text(
-                        '${node.block.name} Blok · ${_formatFloor(node.floor)}',
+                        '${node.areaLabel} · ${building.floorNameFor(node.floorId)}',
                         style: const TextStyle(
                           fontSize: 12,
                           color: Color(0xFF94A3B8),

@@ -1,30 +1,27 @@
-# Gerçek Bina Verisi ve Görsel Yerleşim Rehberi
+# Gerçek Bina Verisi ve Kat Planı Yerleşim Rehberi
 
-Bu rehber, tarayıcı tabanlı harita editörü ile hazırlanan gerçek bina graf verisinin, kat planı görsellerinin ve bina içi QR kodların uygulamaya nasıl entegre edileceğini açıklar.
+Bu rehber, **Elektrik-Elektronik Fakültesi** çevrimdışı iç mekan navigasyon uygulamasının gerçek veri ve kat planı görsel yapısını açıklar.
 
-## 1. Harita Graf Verisi (`assets/graph_data.json`)
+## 1. Harita Graf Verisi (`assets/data/graph_data.json`)
 
-- `tools/map_editor.html` dosyasını tarayıcıda açarak tüm blok ve katların düğümlerini (`nodes`) ve bağlantı kenarlarını (`edges`) işaretleyin.
-- Sağ paneldeki **"JSON İndir (graph_data.json)"** butonuyla indirdiğiniz dosyayı doğrudan şu konuma kaydedin:
-  - `assets/graph_data.json`
-- Uygulama açılışında öncelikli olarak `assets/graph_data.json` dosyasını yükler. Bu dosya henüz eklenmemişse veya boşsa otomatik olarak `assets/mock_graph.json` dosyasına güvenli geçiş (fallback) yapar.
+- `tools/map_editor.html` aracından dışa aktardığınız dosyayı doğrudan şu konuma kaydedin:
+  - `assets/data/graph_data.json`
+- Bina mimarisi:
+  - 5 kat: `-1` (Bodrum Kat), `0` (Zemin Kat), `1` (1. Kat), `2` (2. Kat), `3` (3. Kat).
+  - Üstten alta 4 blok: **D** (Bilgisayar Müh.), **C** (Elektrik Müh.), **B** (Elektronik ve Haberleşme Müh.), **A** (Kontrol ve Otomasyon Müh.).
+  - Ortak Ana Galeri (`-1` ve `0`. katlar): Bodrum Kat `-1`'de `İdari Birimler`, `Dekanlık`, `Fakülte Ana Girişi (-1. Kat)` (`F_M1_ANA_GIRIS`) ve `Konferans Salonu` bulunur.
+  - Blok dış girişleri yalnızca Zemin Kat `0`'dadır (`D_0_GIRIS`, `C_0_GIRIS`, `B_0_GIRIS`, `A_0_GIRIS`).
 
-## 2. Kat Planı Görselleri (`assets/floor_plans/`)
+## 2. Kat Planı Görselleri (`assets/maps/`)
 
-- Kat planı görsellerini PNG formatında aşağıdaki adlandırma kuralıyla `assets/floor_plans/` klasörüne yerleştirin:
-  - Format: `assets/floor_plans/{blok}_{kat}.png` (blok harfi küçük)
-  - Örnekler:
-    - `assets/floor_plans/f_0.png` (F Blok Zemin Kat)
-    - `assets/floor_plans/c_-1.png` (C Blok Bodrum Kat)
-    - `assets/floor_plans/c_0.png` (C Blok Zemin Kat)
-    - `assets/floor_plans/c_1.png` (C Blok 1. Kat)
-- Görseli henüz eklenmemiş bir kat seçildiğinde uygulama çökmez; otomatik olarak mimari ızgara ve blok/kat filigranı çizer.
-- **Önemli:** Görselleri harita editöründe 90° döndürdüyseniz, `assets/floor_plans/` klasörüne koyacağınız görselin de aynı yönde (döndürülmüş) kaydedilmiş olması gerekir; böylece `0.0000 - 1.0000` normalize koordinatlar birebir örtüşür.
+- Her kat tüm 4 bloğu ve ortak ana galeriyi tek 2400×1600 görselde gösterir:
+  - `assets/maps/floor_-1.png` (Bodrum Kat -1)
+  - `assets/maps/floor_0.png` (Zemin Kat 0)
+  - `assets/maps/floor_1.png` (1. Kat)
+  - `assets/maps/floor_2.png` (2. Kat)
+  - `assets/maps/floor_3.png` (3. Kat)
+- Görsel dosyası henüz eklenmemişse uygulama çökmeden vektörel mimari kat planını çizer.
 
-## 3. Bina İçi QR Kodlarının Hazırlanması
+## 3. Bina İçi QR Kodları
 
-- Duvarlara, girişlere veya koridorlara asılacak QR kodların içeriğine **özel bir URL veya JSON koymanıza gerek yoktur**.
-- QR kodun içine doğrudan ilgili düğümün `qrCode` veya `id` değerini **düz metin (plain text)** olarak basmanız yeterlidir:
-  - Örnek `qrCode`: `QR-F-0-ENTRANCE` veya `QR_F_GIRIS`
-  - Örnek `id`: `f_0_entrance` veya `c_0_giris`
-- Uygulama okunan metni baştaki/sondaki boşluklardan arındırır (`trim`) ve büyük/küçük harf duyarsız olarak hem `node.qrCode` hem de `node.id` alanlarıyla eşleştirir.
+- QR kod içine doğrudan düğümün `qr_code` veya `id` değerini düz metin olarak basmanız yeterlidir (ör: `QR_F_M1_ANA_GIRIS` veya `F_M1_ANA_GIRIS`).

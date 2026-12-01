@@ -59,10 +59,8 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/
-    - assets/graph_data.json
-    - assets/mock_graph.json
-    - assets/floor_plans/
+    - assets/data/graph_data.json
+    - assets/maps/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

@@ -8,34 +8,30 @@ class FloorPlanProvider {
   FloorPlanProvider({AssetBundle? bundle}) : _bundle = bundle ?? rootBundle;
 
   final AssetBundle _bundle;
-  final Map<FloorSegmentKey, ui.Image?> _cache = {};
+  final Map<int, ui.Image?> _cache = {};
 
-  /// `(BlockId, floor)` ikilisine karşılık gelen kat planı görsel yolunu döndürür.
-  /// Örn: `assets/floor_plans/c_0.png`, `assets/floor_plans/f_0.png`
-  String assetPathFor(BlockId block, int floor) {
-    final blockCode = block.name.toLowerCase();
-    return 'assets/floor_plans/${blockCode}_$floor.png';
+  /// `floorId` için kat planı görsel yolunu döndürür (`assets/maps/floor_-1.png` .. `floor_3.png`).
+  String assetPathFor(int floorId, {FloorInfo? floorInfo}) {
+    return floorInfo?.imageAsset ?? 'assets/maps/floor_$floorId.png';
   }
 
-  /// İlgili blok ve kat için görseli güvenli şekilde yükler.
-  /// Asset henüz projede yoksa veya çözümlenemezse çökmeden `null` döndürür.
-  Future<ui.Image?> loadFloorImage(BlockId block, int floor) async {
-    final key = FloorSegmentKey(block, floor);
-    if (_cache.containsKey(key)) {
-      return _cache[key];
+  /// İlgili katın görselini güvenli şekilde yükler; henüz eklenmemişse `null` döndürür.
+  Future<ui.Image?> loadFloorImage(int floorId, {FloorInfo? floorInfo}) async {
+    if (_cache.containsKey(floorId)) {
+      return _cache[floorId];
     }
 
-    final path = assetPathFor(block, floor);
+    final path = assetPathFor(floorId, floorInfo: floorInfo);
     try {
       final byteData = await _bundle.load(path);
       final codec = await ui.instantiateImageCodec(
         byteData.buffer.asUint8List(),
       );
       final frame = await codec.getNextFrame();
-      _cache[key] = frame.image;
+      _cache[floorId] = frame.image;
       return frame.image;
     } catch (_) {
-      _cache[key] = null;
+      _cache[floorId] = null;
       return null;
     }
   }
