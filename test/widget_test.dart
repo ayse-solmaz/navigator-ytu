@@ -93,7 +93,7 @@ void main() {
     );
 
     // Vaziyet Planı (Kroki)
-    await tester.tap(find.byIcon(Icons.map_rounded));
+    await tester.tap(find.byIcon(Icons.map_outlined));
     await tester.pumpAndSettle();
     expect(
       find.text('Elektrik-Elektronik Fakültesi Vaziyet Planı'),

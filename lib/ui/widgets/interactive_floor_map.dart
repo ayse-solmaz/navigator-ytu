@@ -33,19 +33,54 @@ class InteractiveFloorMap extends StatefulWidget {
 class _InteractiveFloorMapState extends State<InteractiveFloorMap> {
   ui.Image? _floorImage;
   int _loadToken = 0;
+  late TransformationController _controller;
+  late bool _ownsController;
+  double _currentScale = 1.0;
 
   @override
   void initState() {
     super.initState();
+    _ownsController = widget.transformationController == null;
+    _controller = widget.transformationController ?? TransformationController();
+    _controller.addListener(_onTransformChanged);
+    _currentScale = _controller.value.getMaxScaleOnAxis();
     _loadCurrentFloorImage();
   }
 
   @override
   void didUpdateWidget(covariant InteractiveFloorMap oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.transformationController != widget.transformationController) {
+      _controller.removeListener(_onTransformChanged);
+      if (_ownsController) {
+        _controller.dispose();
+      }
+      _ownsController = widget.transformationController == null;
+      _controller = widget.transformationController ?? TransformationController();
+      _controller.addListener(_onTransformChanged);
+      _currentScale = _controller.value.getMaxScaleOnAxis();
+    }
     if (oldWidget.floorId != widget.floorId ||
         oldWidget.floorPlanProvider != widget.floorPlanProvider) {
       _loadCurrentFloorImage();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onTransformChanged);
+    if (_ownsController) {
+      _controller.dispose();
+    }
+    super.dispose();
+  }
+
+  void _onTransformChanged() {
+    final nextScale = _controller.value.getMaxScaleOnAxis();
+    if ((nextScale - _currentScale).abs() >= 0.08) {
+      setState(() {
+        _currentScale = nextScale;
+      });
     }
   }
 
@@ -86,7 +121,7 @@ class _InteractiveFloorMapState extends State<InteractiveFloorMap> {
   @override
   Widget build(BuildContext context) {
     return InteractiveViewer(
-      transformationController: widget.transformationController,
+      transformationController: _controller,
       minScale: 0.8,
       maxScale: 6.0,
       boundaryMargin: const EdgeInsets.all(120),
@@ -108,6 +143,7 @@ class _InteractiveFloorMapState extends State<InteractiveFloorMap> {
                 floorImage: _floorImage,
                 activeRoute: widget.activeRoute,
                 highlightedNodeId: widget.highlightedNodeId,
+                currentScale: _currentScale,
               ),
             ),
           );

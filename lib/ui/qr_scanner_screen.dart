@@ -5,6 +5,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../core/models/graph_models.dart';
 import '../core/navigation_engine.dart';
+import '../core/theme/app_theme.dart';
 
 class QrScannerScreen extends StatefulWidget {
   const QrScannerScreen({
@@ -88,14 +89,12 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
     try {
       await controller.toggleTorch();
       if (!mounted) return;
-      setState(() {
-        _torchEnabled = !_torchEnabled;
-      });
+      setState(() => _torchEnabled = !_torchEnabled);
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Bu cihazda flaş (torch) desteklenmiyor.'),
+          content: Text('Bu cihazda flaş desteklenmiyor.'),
           duration: Duration(seconds: 2),
         ),
       );
@@ -107,10 +106,11 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
     final entered = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF111A2E),
+        backgroundColor: AppColors.surfaceWhite,
+        surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xFF24334D)),
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: AppColors.borderSubtle),
         ),
         title: const Text('QR Kodu Elle Gir / Test Et'),
         content: TextField(
@@ -153,9 +153,10 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'QR ile Konum Belirle',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+        title: const Text('QR ile Konum Belirle'),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AppColors.borderSubtle),
         ),
         actions: [
           if (_scannerController != null)
@@ -163,10 +164,10 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
               tooltip: _torchEnabled ? 'Flaşı Kapat' : 'Flaşı Aç',
               onPressed: _toggleTorch,
               icon: Icon(
-                _torchEnabled
-                    ? Icons.flash_on_rounded
-                    : Icons.flash_off_rounded,
-                color: _torchEnabled ? const Color(0xFFFBBF24) : null,
+                _torchEnabled ? Icons.flash_on : Icons.flash_off,
+                color: _torchEnabled
+                    ? AppColors.routeBlue
+                    : AppColors.textSecondary,
               ),
             ),
         ],
@@ -206,16 +207,16 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                         vertical: 10,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xE63B1222),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFF43F5E)),
+                        color: const Color(0xFFFFF1F2),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFFDA4AF)),
                       ),
                       child: Row(
                         children: [
                           const Icon(
-                            Icons.warning_amber_rounded,
-                            color: Color(0xFFFDA4AF),
-                            size: 20,
+                            Icons.error_outline,
+                            color: AppColors.targetCoral,
+                            size: 19,
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -223,7 +224,7 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                               _unrecognizedMessage!,
                               style: const TextStyle(
                                 fontSize: 12.5,
-                                color: Color(0xFFFECDD3),
+                                color: Color(0xFF9F1239),
                               ),
                             ),
                           ),
@@ -240,8 +241,8 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
               decoration: const BoxDecoration(
-                color: Color(0xFF111A2E),
-                border: Border(top: BorderSide(color: Color(0xFF1F2D45))),
+                color: AppColors.surfaceWhite,
+                border: Border(top: BorderSide(color: AppColors.borderSubtle)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -252,14 +253,11 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                     child: OutlinedButton.icon(
                       onPressed: _openManualInputDialog,
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF38BDF8),
-                        side: const BorderSide(color: Color(0xFF38BDF8)),
+                        foregroundColor: AppColors.navyPrimary,
+                        side: const BorderSide(color: AppColors.borderSubtle),
                         padding: const EdgeInsets.symmetric(vertical: 11),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
                       ),
-                      icon: const Icon(Icons.keyboard_rounded, size: 19),
+                      icon: const Icon(Icons.keyboard_outlined, size: 18),
                       label: const Text(
                         'QR Kodu Elle Gir / Test Et',
                         style: TextStyle(fontWeight: FontWeight.w600),
@@ -273,12 +271,12 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF94A3B8),
+                        color: AppColors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 6),
                     SizedBox(
-                      height: 36,
+                      height: 34,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: quickNodes.length,
@@ -288,9 +286,9 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                           final code = node.qrCode!;
                           return ActionChip(
                             avatar: const Icon(
-                              Icons.qr_code_2_rounded,
+                              Icons.qr_code_2,
                               size: 16,
-                              color: Color(0xFF2DD4BF),
+                              color: AppColors.navyPrimary,
                             ),
                             label: Text(
                               '$code (${node.label})',
@@ -316,45 +314,45 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
     required String subtitle,
   }) {
     return Container(
-      color: const Color(0xFF0A101E),
+      color: AppColors.canvasBg,
       padding: const EdgeInsets.all(28),
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 72,
-              height: 72,
+              width: 68,
+              height: 68,
               decoration: BoxDecoration(
-                color: const Color(0x1F38BDF8),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0x6638BDF8)),
+                color: AppColors.surfaceWhite,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.borderSubtle),
               ),
               child: const Icon(
-                Icons.qr_code_scanner_rounded,
-                size: 38,
-                color: Color(0xFF38BDF8),
+                Icons.qr_code_scanner,
+                size: 34,
+                color: AppColors.navyPrimary,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             Text(
               title,
               style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFFF8FAFC),
+                color: AppColors.textPrimary,
               ),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 360),
               child: Text(
                 subtitle,
                 style: const TextStyle(
                   fontSize: 13,
-                  color: Color(0xFF94A3B8),
-                  height: 1.4,
+                  color: AppColors.textSecondary,
+                  height: 1.35,
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -373,21 +371,11 @@ class _ScannerTargetFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Container(
-        width: 240,
-        height: 240,
+        width: 230,
+        height: 230,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-            color: const Color(0xFF2DD4BF),
-            width: 3,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF2DD4BF).withValues(alpha: 0.25),
-              blurRadius: 24,
-              spreadRadius: 2,
-            ),
-          ],
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Colors.white, width: 2.5),
         ),
       ),
     );

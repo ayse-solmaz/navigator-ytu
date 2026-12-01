@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/models/graph_models.dart';
+import '../../core/theme/app_theme.dart';
 
 class CampusSitePlanDialog extends StatelessWidget {
   const CampusSitePlanDialog({
@@ -36,11 +37,13 @@ class CampusSitePlanDialog extends StatelessWidget {
     }
 
     return Dialog(
-      backgroundColor: const Color(0xFF111A2E),
-      insetPadding: const EdgeInsets.all(16),
+      backgroundColor: AppColors.surfaceWhite,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.all(20),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: Color(0xFF24334D)),
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: AppColors.borderSubtle),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 680, maxHeight: 540),
@@ -51,9 +54,9 @@ class CampusSitePlanDialog extends StatelessWidget {
               child: Row(
                 children: [
                   const Icon(
-                    Icons.map_rounded,
-                    color: Color(0xFF38BDF8),
-                    size: 22,
+                    Icons.map_outlined,
+                    color: AppColors.navyPrimary,
+                    size: 20,
                   ),
                   const SizedBox(width: 10),
                   const Expanded(
@@ -63,16 +66,16 @@ class CampusSitePlanDialog extends StatelessWidget {
                         Text(
                           'Elektrik-Elektronik Fakültesi Vaziyet Planı',
                           style: TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFFF8FAFC),
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
                           ),
                         ),
                         Text(
-                          'Üstten Alta: D → C → B → A Blokları • Sağda Ortak Ana Galeri (-1 / 0)',
+                          'Üstten Alta: D → C → B → A Blokları · Sağda Ortak Ana Galeri (-1 / 0)',
                           style: TextStyle(
-                            fontSize: 11.5,
-                            color: Color(0xFF94A3B8),
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
                           ),
                         ),
                       ],
@@ -81,12 +84,12 @@ class CampusSitePlanDialog extends StatelessWidget {
                   IconButton(
                     tooltip: 'Kapat',
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded),
+                    icon: const Icon(Icons.close, size: 20),
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1, color: Color(0xFF1F2D45)),
+            const Divider(height: 1, color: AppColors.borderSubtle),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(14),
@@ -103,23 +106,13 @@ class CampusSitePlanDialog extends StatelessWidget {
                 runSpacing: 6,
                 alignment: WrapAlignment.center,
                 children: [
-                  ActionChip(
-                    avatar: const Icon(
-                      Icons.door_front_door_rounded,
-                      size: 16,
-                      color: Color(0xFF10B981),
-                    ),
-                    label: const Text('Bodrum Kat (-1) · Ana Giriş'),
+                  OutlinedButton(
                     onPressed: () => Navigator.of(context).pop(-1),
+                    child: const Text('Bodrum Kat (-1) · Ana Giriş'),
                   ),
-                  ActionChip(
-                    avatar: const Icon(
-                      Icons.layers_rounded,
-                      size: 16,
-                      color: Color(0xFF38BDF8),
-                    ),
-                    label: const Text('Zemin Kat (0) · Blok Girişleri'),
+                  OutlinedButton(
                     onPressed: () => Navigator.of(context).pop(0),
+                    child: const Text('Zemin Kat (0) · Blok Girişleri'),
                   ),
                 ],
               ),
@@ -140,94 +133,94 @@ class _SitePlanPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final bg = RRect.fromRectAndRadius(
       Offset.zero & size,
-      const Radius.circular(14),
+      const Radius.circular(10),
     );
-    canvas.drawRRect(bg, Paint()..color = const Color(0xFF0A101E));
+    canvas.drawRRect(bg, Paint()..color = AppColors.canvasBg);
     canvas.drawRRect(
       bg,
       Paint()
-        ..color = const Color(0xFF1F2D45)
+        ..color = AppColors.borderSubtle
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2,
+        ..strokeWidth = 1.0,
     );
 
     const blocks = <(BlockId, String)>[
-      (BlockId.D, 'D BLOK • Bilgisayar Mühendisliği'),
-      (BlockId.C, 'C BLOK • Elektrik Mühendisliği'),
-      (BlockId.B, 'B BLOK • Elektronik ve Haberleşme Müh.'),
-      (BlockId.A, 'A BLOK • Kontrol ve Otomasyon Müh.'),
+      (BlockId.D, 'D BLOK · Bilgisayar Mühendisliği'),
+      (BlockId.C, 'C BLOK · Elektrik Mühendisliği'),
+      (BlockId.B, 'B BLOK · Elektronik ve Haberleşme Müh.'),
+      (BlockId.A, 'A BLOK · Kontrol ve Otomasyon Müh.'),
     ];
 
-    final pad = 16.0;
+    const pad = 16.0;
     final wingW = (size.width - pad * 3) * 0.68;
     final galX = pad + wingW + pad * 0.6;
     final galW = size.width - galX - pad;
     final rowH = (size.height - pad * 2 - 12 * 3) / 4;
 
-    // Sağda Ortak Ana Galeri
     final galRect = Rect.fromLTWH(galX, pad, galW, size.height - pad * 2);
-    final galRRect = RRect.fromRectAndRadius(galRect, const Radius.circular(12));
-    canvas.drawRRect(galRRect, Paint()..color = const Color(0xFF152440));
+    final galRRect =
+        RRect.fromRectAndRadius(galRect, const Radius.circular(10));
+    canvas.drawRRect(galRRect, Paint()..color = AppColors.surfaceWhite);
     canvas.drawRRect(
       galRRect,
       Paint()
-        ..color = const Color(0xFF38BDF8)
+        ..color = AppColors.wallOuter
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6,
+        ..strokeWidth = 2.0,
     );
 
     _paintCenteredText(
       canvas,
-      'ORTAK ANA GALERİ\n(-1 ve 0. Kat)\n\n• İdari Birimler (C/D)\n• Dekanlık (Orta)\n• Fakülte Ana Girişi (-1)\n• Konferans Salonu (A/B)',
+      'ORTAK ANA GALERİ\n(-1 ve 0. Kat)\n\nİdari Birimler (C/D)\nDekanlık (Orta)\nAna Giriş (-1. Kat)\nKonferans Salonu (A/B)',
       galRect.deflate(8),
       const TextStyle(
-        color: Color(0xFFE2E8F0),
+        fontFamily: AppTheme.fontText,
+        fontFamilyFallback: AppTheme.fontFallbacks,
+        color: AppColors.textPrimary,
         fontSize: 11,
         height: 1.35,
         fontWeight: FontWeight.w500,
       ),
     );
 
-    // 4 blok üstten alta: D -> C -> B -> A
     for (var i = 0; i < blocks.length; i++) {
       final (block, title) = blocks[i];
       final top = pad + i * (rowH + 12);
       final rect = Rect.fromLTWH(pad, top, wingW, rowH);
       final isVisited = visitedBlocks.contains(block);
-      final borderColor =
-          isVisited ? const Color(0xFF2DD4BF) : const Color(0xFF33486B);
+      final borderColor = isVisited ? AppColors.routeBlue : AppColors.wallOuter;
 
-      final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(10));
+      final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(8));
       canvas.drawRRect(
         rrect,
         Paint()
-          ..color = isVisited
-              ? const Color(0xFF2DD4BF).withValues(alpha: 0.18)
-              : const Color(0xFF142038),
+          ..color =
+              isVisited ? AppColors.routeBlueSoft : AppColors.surfaceWhite,
       );
       canvas.drawRRect(
         rrect,
         Paint()
           ..color = borderColor
           ..style = PaintingStyle.stroke
-          ..strokeWidth = isVisited ? 2.2 : 1.3,
+          ..strokeWidth = isVisited ? 2.2 : 1.5,
       );
 
-      // Galeri bağlantısı çizgisi
       canvas.drawLine(
         Offset(rect.right, rect.center.dy),
         Offset(galRect.left, rect.center.dy),
         Paint()
           ..color = borderColor
-          ..strokeWidth = 3.0,
+          ..strokeWidth = 2.5,
       );
 
       _paintCenteredText(
         canvas,
-        '$title\nKatlar: -1, 0, 1, 2, 3 • Dış Giriş: 0. Kat',
+        '$title\nKatlar: -1, 0, 1, 2, 3 · Dış Giriş: 0. Kat',
         rect.deflate(8),
         TextStyle(
-          color: isVisited ? const Color(0xFF2DD4BF) : const Color(0xFFF1F5F9),
+          fontFamily: AppTheme.fontText,
+          fontFamilyFallback: AppTheme.fontFallbacks,
+          color: isVisited ? AppColors.routeBlue : AppColors.textPrimary,
           fontSize: 11.5,
           fontWeight: FontWeight.w600,
           height: 1.3,

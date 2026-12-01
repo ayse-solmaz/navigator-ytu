@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/models/graph_models.dart';
+import '../../core/theme/app_theme.dart';
 
 class RouteStepCards extends StatefulWidget {
   const RouteStepCards({
@@ -54,7 +55,7 @@ class _RouteStepCardsState extends State<RouteStepCards> {
         _pageController
             .animateToPage(
               clampedTarget,
-              duration: const Duration(milliseconds: 240),
+              duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
             )
             .whenComplete(() {
@@ -76,23 +77,15 @@ class _RouteStepCardsState extends State<RouteStepCards> {
   }
 
   IconData _iconForStep(RouteStep step, int index, int total) {
-    if (step.isBlockChange) return Icons.compare_arrows_rounded;
+    if (step.isBlockChange) return Icons.compare_arrows;
     if (step.isFloorChange) {
       return step.instruction.toLowerCase().contains('asansör')
-          ? Icons.elevator_rounded
-          : Icons.stairs_rounded;
+          ? Icons.elevator_outlined
+          : Icons.stairs_outlined;
     }
-    if (index == 0) return Icons.trip_origin_rounded;
-    if (index == total - 1) return Icons.flag_rounded;
-    return Icons.directions_walk_rounded;
-  }
-
-  Color _accentForStep(RouteStep step, int index, int total) {
-    if (step.isBlockChange) return const Color(0xFF38BDF8);
-    if (step.isFloorChange) return const Color(0xFFF59E0B);
-    if (index == 0) return const Color(0xFF10B981);
-    if (index == total - 1) return const Color(0xFFF43F5E);
-    return const Color(0xFF2DD4BF);
+    if (index == 0) return Icons.trip_origin;
+    if (index == total - 1) return Icons.location_on_outlined;
+    return Icons.directions_walk;
   }
 
   @override
@@ -101,20 +94,21 @@ class _RouteStepCardsState extends State<RouteStepCards> {
 
     final total = widget.steps.length;
     final activeIdx = widget.currentIndex.clamp(0, total - 1);
+    final remaining = total - 1 - activeIdx;
 
     return SafeArea(
       top: false,
       child: Container(
         decoration: const BoxDecoration(
-          color: Color(0xFF111A2E),
-          border: Border(top: BorderSide(color: Color(0xFF1F2D45))),
+          color: AppColors.surfaceWhite,
+          border: Border(top: BorderSide(color: AppColors.borderSubtle)),
         ),
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(
-              height: 92,
+              height: 82,
               child: PageView.builder(
                 controller: _pageController,
                 itemCount: total,
@@ -124,31 +118,39 @@ class _RouteStepCardsState extends State<RouteStepCards> {
                 },
                 itemBuilder: (context, index) {
                   final step = widget.steps[index];
-                  final accent = _accentForStep(step, index, total);
-                  final icon = _iconForStep(step, index, total);
-                  final floorText = widget.buildingData.floorNameFor(step.floorId);
+                  final floorText =
+                      widget.buildingData.floorNameFor(step.floorId);
 
                   return Container(
                     margin: const EdgeInsets.symmetric(horizontal: 2),
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF162238),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: accent.withValues(alpha: 0.5)),
+                      color: AppColors.canvasBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.borderSubtle),
                     ),
                     child: Row(
                       children: [
                         Container(
-                          width: 42,
-                          height: 42,
+                          width: 38,
+                          height: 38,
                           decoration: BoxDecoration(
-                            color: accent.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: accent.withValues(alpha: 0.45),
-                            ),
+                            color: AppColors.surfaceWhite,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: AppColors.wallInner),
                           ),
-                          child: Icon(icon, color: accent, size: 22),
+                          child: Icon(
+                            _iconForStep(step, index, total),
+                            size: 19,
+                            color: index == 0
+                                ? AppColors.startEmerald
+                                : index == total - 1
+                                    ? AppColors.targetCoral
+                                    : AppColors.routeBlue,
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -156,53 +158,30 @@ class _RouteStepCardsState extends State<RouteStepCards> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                crossAxisAlignment: WrapCrossAlignment.center,
+                              Row(
                                 children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 7,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: accent.withValues(alpha: 0.2),
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Text(
-                                      'Adım ${index + 1} / $total',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                        color: accent,
-                                      ),
+                                  Text(
+                                    'Adım ${index + 1} / $total',
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.routeBlue,
                                     ),
                                   ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 7,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF0D1526),
-                                      borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(
-                                        color: const Color(0xFF2B3B58),
-                                      ),
-                                    ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
                                     child: Text(
                                       '${step.node.areaLabel} · $floorText',
+                                      overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        color: Color(0xFFCBD5E1),
+                                        fontSize: 11.5,
+                                        color: AppColors.textSecondary,
                                       ),
                                     ),
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 6),
+                              const SizedBox(height: 4),
                               Text(
                                 step.instruction,
                                 maxLines: 2,
@@ -210,7 +189,8 @@ class _RouteStepCardsState extends State<RouteStepCards> {
                                 style: const TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFFF8FAFC),
+                                  color: AppColors.textPrimary,
+                                  height: 1.25,
                                 ),
                               ),
                             ],
@@ -225,44 +205,40 @@ class _RouteStepCardsState extends State<RouteStepCards> {
             const SizedBox(height: 8),
             Row(
               children: [
-                TextButton.icon(
+                TextButton(
                   onPressed:
                       activeIdx > 0 ? () => _goToIndex(activeIdx - 1) : null,
-                  icon: const Icon(Icons.arrow_back_rounded, size: 16),
-                  label: const Text('Önceki'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.navyPrimary,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: const Text('Önceki'),
                 ),
                 Expanded(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(total, (index) {
-                      final isCurrent = index == activeIdx;
-                      return AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        margin: const EdgeInsets.symmetric(horizontal: 3),
-                        width: isCurrent ? 18 : 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: isCurrent
-                              ? const Color(0xFF2DD4BF)
-                              : const Color(0xFF334155),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      );
-                    }),
+                  child: Text(
+                    remaining > 0 ? '$remaining adım kaldı' : 'Hedefe ulaşıldı',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ),
-                FilledButton.icon(
+                FilledButton(
                   onPressed: activeIdx < total - 1
                       ? () => _goToIndex(activeIdx + 1)
                       : null,
-                  icon: Icon(
-                    activeIdx < total - 1
-                        ? Icons.arrow_forward_rounded
-                        : Icons.check_rounded,
-                    size: 16,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.navyPrimary,
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
                   ),
-                  label: Text(
-                    activeIdx < total - 1 ? 'Sonraki Adım' : 'Varış',
+                  child: Text(
+                    activeIdx < total - 1 ? 'Sonraki Adım' : 'Tamamlandı',
+                    style: const TextStyle(fontSize: 12.5),
                   ),
                 ),
               ],
