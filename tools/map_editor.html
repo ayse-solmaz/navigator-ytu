@@ -1,0 +1,2245 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fakülte İç Mekan Harita Editörü</title>
+  <style>
+    :root {
+      --bg-app: #0b1120;
+      --bg-panel: #111a2e;
+      --bg-card: #162238;
+      --bg-input: #0d1526;
+      --border: #24334d;
+      --border-strong: #33486b;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --accent: #38bdf8;
+      --accent-strong: #0284c7;
+      --danger: #f43f5e;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --radius: 10px;
+      --radius-sm: 7px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: var(--bg-app);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 13px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 310px 1fr 320px;
+      grid-template-rows: 48px 1fr;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* Top Header */
+    .topbar {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+    }
+
+    .topbar-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 14px;
+      letter-spacing: 0.2px;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+    }
+
+    .topbar-badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-weight: 500;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .save-status {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .save-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+    }
+
+    /* Sidebars */
+    .sidebar {
+      background: var(--bg-panel);
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .sidebar-left {
+      border-right: 1px solid var(--border);
+    }
+
+    .sidebar-right {
+      border-left: 1px solid var(--border);
+    }
+
+    .sidebar::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .sidebar::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 999px;
+    }
+
+    /* Cards inside sidebars */
+    .section {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Pill Selectors */
+    .pill-row {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .pill-btn {
+      flex: 1;
+      min-width: 42px;
+      padding: 6px 4px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      text-align: center;
+    }
+
+    .pill-btn:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .pill-btn.active {
+      background: var(--accent-strong);
+      border-color: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+
+    .block-subtitle {
+      font-size: 11.5px;
+      color: var(--accent);
+      margin-top: -3px;
+    }
+
+    /* Mode Selector */
+    .mode-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .mode-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 9px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      text-align: left;
+    }
+
+    .mode-btn:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .mode-btn.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .mode-btn.danger-mode.active {
+      background: rgba(244, 63, 94, 0.18);
+      border-color: var(--danger);
+      color: #fecdd3;
+    }
+
+    .kbd {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-muted);
+    }
+
+    /* Inputs & Buttons */
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 7px 9px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 12.5px;
+      outline: none;
+      transition: border-color 0.14s ease;
+    }
+
+    input[type="text"]:focus,
+    input[type="number"]:focus,
+    select:focus {
+      border-color: var(--accent);
+    }
+
+    input[readonly] {
+      opacity: 0.7;
+      cursor: default;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--accent);
+      background: #17253f;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent-strong);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: #0369a1;
+    }
+
+    .btn-success {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: var(--success);
+      color: #6ee7b7;
+    }
+
+    .btn-success:hover {
+      background: rgba(16, 185, 129, 0.3);
+    }
+
+    .btn-danger {
+      background: rgba(244, 63, 94, 0.14);
+      border-color: rgba(244, 63, 94, 0.6);
+      color: #fda4af;
+    }
+
+    .btn-danger:hover {
+      background: rgba(244, 63, 94, 0.28);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .btn-row > * {
+      flex: 1;
+    }
+
+    .file-meta {
+      font-size: 11px;
+      color: var(--text-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Canvas Workspace */
+    .canvas-stage {
+      position: relative;
+      background: #080d1a;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #mapCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    .canvas-toolbar {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      display: flex;
+      gap: 6px;
+      background: rgba(17, 26, 46, 0.88);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      padding: 5px;
+      border-radius: var(--radius);
+    }
+
+    .canvas-toolbar .btn {
+      padding: 5px 9px;
+      font-size: 12px;
+    }
+
+    .canvas-hint {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(17, 26, 46, 0.88);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: var(--radius);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .canvas-hint strong {
+      color: var(--accent);
+    }
+
+    .canvas-statusbar {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(17, 26, 46, 0.9);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: var(--radius);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .mono {
+      font-family: var(--mono);
+    }
+
+    /* Lists */
+    .mini-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 160px;
+      overflow-y: auto;
+    }
+
+    .mini-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      font-size: 11.5px;
+    }
+
+    .mini-item-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .mini-item-title {
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mini-item-sub {
+      font-size: 10.5px;
+      color: var(--text-dim);
+      font-family: var(--mono);
+    }
+
+    .icon-del {
+      flex-shrink: 0;
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      border: 1px solid rgba(244, 63, 94, 0.35);
+      background: rgba(244, 63, 94, 0.12);
+      color: #fda4af;
+      cursor: pointer;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .icon-del:hover {
+      background: rgba(244, 63, 94, 0.3);
+    }
+
+    .empty-note {
+      font-size: 11.5px;
+      color: var(--text-dim);
+      text-align: center;
+      padding: 10px 6px;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    /* Legend */
+    .legend-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 58px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: #1e293b;
+      border: 1px solid var(--accent);
+      color: #f8fafc;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 100;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast.error {
+      border-color: var(--danger);
+      color: #fecdd3;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <span class="brand-dot"></span>
+        <span>Fakülte Harita Dijitalleştirme Editörü</span>
+        <span class="topbar-badge">Offline • graph_models.dart Uyumlu</span>
+      </div>
+      <div class="topbar-right">
+        <div class="save-status">
+          <span class="save-dot"></span>
+          <span id="saveStatusText">localStorage hazır</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Left Control Panel -->
+    <aside class="sidebar sidebar-left">
+      <!-- Block & Floor Selector -->
+      <section class="section">
+        <div class="section-title">
+          <span>Aktif Blok & Kat</span>
+          <span id="activeFloorBadge" class="mono" style="color: var(--accent)">C • Kat 0</span>
+        </div>
+        <div class="pill-row" id="blockSelector"></div>
+        <div class="block-subtitle" id="blockDisplayName">C Blok - Elektrik Müh.</div>
+        <div class="pill-row" id="floorSelector"></div>
+      </section>
+
+      <!-- Floor Plan Image -->
+      <section class="section">
+        <div class="section-title">
+          <span>Kat Planı Görseli</span>
+          <span id="rotationBadge" class="mono">0°</span>
+        </div>
+        <input type="file" id="imageFileInput" accept="image/*" hidden />
+        <div class="btn-row">
+          <button class="btn btn-primary" id="btnUploadImage">Görsel Yükle</button>
+          <button class="btn" id="btnClearImage" title="Aktif kat görselini kaldır">Kaldır</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="btnRotateLeft" disabled>↺ 90° Sol</button>
+          <button class="btn" id="btnRotateRight" disabled>↻ 90° Sağ</button>
+        </div>
+        <div class="file-meta" id="imageFileMeta">Görsel yüklenmedi (varsayılan ızgara aktif)</div>
+      </section>
+
+      <!-- Working Modes -->
+      <section class="section">
+        <div class="section-title">
+          <span>Çalışma Modu</span>
+          <span style="font-weight: 500; text-transform: none; color: var(--text-dim)">Kısayol</span>
+        </div>
+        <div class="mode-grid" id="modeSelector">
+          <button class="mode-btn active" data-mode="addNode">
+            <span>Düğüm Ekle</span>
+            <span class="kbd">N</span>
+          </button>
+          <button class="mode-btn" data-mode="connectEdge">
+            <span>Kenar Bağla</span>
+            <span class="kbd">E</span>
+          </button>
+          <button class="mode-btn" data-mode="select">
+            <span>Seç / Düzenle</span>
+            <span class="kbd">S</span>
+          </button>
+          <button class="mode-btn danger-mode" data-mode="delete">
+            <span>Sil</span>
+            <span class="kbd">D</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Cross-Floor / Cross-Block Connection Panel -->
+      <section class="section">
+        <div class="section-title">
+          <span>Farklı Kat / Blok Bağlantısı Kur</span>
+        </div>
+        <label class="field">
+          Kaynak Düğüm
+          <select id="crossFromSelect"></select>
+        </label>
+        <label class="field">
+          Hedef Düğüm
+          <select id="crossToSelect"></select>
+        </label>
+        <div class="field-row">
+          <label class="field">
+            Kenar Tipi
+            <select id="crossTypeSelect">
+              <option value="stairs">stairs (Merdiven)</option>
+              <option value="elevator">elevator (Asansör)</option>
+              <option value="staffElevator">staffElevator (Pers. As.)</option>
+              <option value="blockTransition">blockTransition (Blok Geçişi)</option>
+              <option value="corridor">corridor (Koridor)</option>
+            </select>
+          </label>
+          <label class="field">
+            Sabit Ağırlık
+            <input type="number" id="crossWeightInput" step="0.01" min="0.01" value="0.30" />
+          </label>
+        </div>
+        <button class="btn btn-success" id="btnAddCrossEdge">Bağla</button>
+
+        <div class="section-title" style="margin-top: 4px">
+          <span>Katlar / Bloklar Arası Kenarlar</span>
+          <span id="crossEdgeCount" class="mono">0</span>
+        </div>
+        <div class="mini-list" id="crossEdgesList"></div>
+      </section>
+    </aside>
+
+    <!-- Center Canvas -->
+    <main class="canvas-stage">
+      <canvas id="mapCanvas"></canvas>
+
+      <div class="canvas-hint" id="canvasHint">
+        <strong>Düğüm Ekle (N):</strong> Kat planına tıklayarak yeni düğüm ekleyin • <strong>Pan:</strong> Space + Sürükle veya Orta Tuş • <strong>Zoom:</strong> Tekerlek
+      </div>
+
+      <div class="canvas-toolbar">
+        <button class="btn" id="btnZoomOut" title="Uzaklaştır">−</button>
+        <button class="btn" id="btnZoomFit" title="Sığdır (0)">Sığdır</button>
+        <button class="btn" id="btnZoomIn" title="Yakınlaştır">+</button>
+      </div>
+
+      <div class="canvas-statusbar">
+        <div>
+          <span>Aktif Kat: <strong id="statFloorNodes" class="mono" style="color: var(--text)">0</strong> düğüm, <strong id="statFloorEdges" class="mono" style="color: var(--text)">0</strong> kenar</span>
+          <span style="margin: 0 8px; color: var(--border-strong)">|</span>
+          <span>Toplam: <strong id="statTotalNodes" class="mono" style="color: var(--accent)">0</strong> düğüm, <strong id="statTotalEdges" class="mono" style="color: var(--accent)">0</strong> kenar</span>
+        </div>
+        <div class="mono">
+          <span id="statCoords">x: 0.0000, y: 0.0000</span>
+          <span style="margin: 0 8px; color: var(--border-strong)">|</span>
+          <span id="statZoom">100%</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right Properties & JSON Panel -->
+    <aside class="sidebar sidebar-right">
+      <!-- Selected Node Inspector -->
+      <section class="section">
+        <div class="section-title">
+          <span>Seçili Düğüm Özellikleri</span>
+          <span id="selectedNodeBadge" class="mono" style="color: var(--accent)">—</span>
+        </div>
+
+        <div id="nodeEmptyState" class="empty-note">
+          Düzenlemek için bir düğüm ekleyin veya <strong>Seç (S)</strong> modunda bir düğüme tıklayın.
+        </div>
+
+        <div id="nodeForm" style="display: none; flex-direction: column; gap: 8px">
+          <label class="field">
+            ID (Benzersiz)
+            <input type="text" id="propId" placeholder="örn: c_334" />
+          </label>
+          <label class="field">
+            Ad (Görünen İsim)
+            <input type="text" id="propName" placeholder="örn: C-334 Laboratuvarı" />
+          </label>
+          <label class="field">
+            Tip (NodeType)
+            <select id="propType"></select>
+          </label>
+          <div class="field-row">
+            <label class="field">
+              Blok
+              <select id="propBlock"></select>
+            </label>
+            <label class="field">
+              Kat
+              <select id="propFloor"></select>
+            </label>
+          </div>
+          <div class="field-row">
+            <label class="field">
+              X (0.0000 - 1.0000)
+              <input type="number" id="propX" step="0.0001" min="0" max="1" />
+            </label>
+            <label class="field">
+              Y (0.0000 - 1.0000)
+              <input type="number" id="propY" step="0.0001" min="0" max="1" />
+            </label>
+          </div>
+          <label class="field">
+            Anahtar Kelimeler (virgülle ayırın)
+            <input type="text" id="propKeywords" placeholder="örn: c334, 334, laboratuvar" />
+          </label>
+          <label class="field">
+            QR Kod (opsiyonel)
+            <input type="text" id="propQrCode" placeholder="örn: QR_C_334" />
+          </label>
+          <button class="btn btn-danger" id="btnDeleteSelectedNode">Seçili Düğümü Sil</button>
+
+          <div class="section-title" style="margin-top: 4px">
+            <span>Bağlı Kenarlar</span>
+            <span id="nodeEdgeCount" class="mono">0</span>
+          </div>
+          <div class="mini-list" id="selectedNodeEdges"></div>
+        </div>
+      </section>
+
+      <!-- JSON Import / Export / Reset -->
+      <section class="section">
+        <div class="section-title">
+          <span>Veri Aktarımı (JSON)</span>
+        </div>
+        <input type="file" id="jsonFileInput" accept=".json,application/json" hidden />
+        <button class="btn btn-primary" id="btnExportJson">JSON İndir (graph_data.json)</button>
+        <div class="btn-row">
+          <button class="btn" id="btnImportJson">JSON Yükle (Import)</button>
+          <button class="btn btn-danger" id="btnResetAll">Sıfırla</button>
+        </div>
+      </section>
+
+      <!-- Color Legend -->
+      <section class="section">
+        <div class="section-title">
+          <span>Düğüm Renk Rehberi</span>
+        </div>
+        <div class="legend-grid" id="legendGrid"></div>
+      </section>
+    </aside>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. Schema Constants (1:1 match with lib/core/models/graph_models.dart)
+      // ============================================================
+      const STORAGE_KEY = 'faculty_nav_map_editor_v1';
+
+      const BLOCKS = [
+        { id: 'A', label: 'A Blok - Kontrol ve Otomasyon Müh.' },
+        { id: 'B', label: 'B Blok - Elektronik ve Haberleşme Müh.' },
+        { id: 'C', label: 'C Blok - Elektrik Müh.' },
+        { id: 'D', label: 'D Blok - Bilgisayar Müh.' },
+        { id: 'F', label: 'F Blok - Merkez / Dekanlık' },
+      ];
+
+      const FLOORS = [-1, 0, 1, 2, 3];
+
+      const NODE_TYPES = [
+        { id: 'room', label: 'Derslik (room)', color: '#38bdf8' },
+        { id: 'lab', label: 'Laboratuvar (lab)', color: '#60a5fa' },
+        { id: 'amfi', label: 'Amfi (amfi)', color: '#818cf8' },
+        { id: 'office', label: 'Ofis / İdari (office)', color: '#a78bfa' },
+        { id: 'corridor', label: 'Koridor (corridor)', color: '#94a3b8' },
+        { id: 'stairs', label: 'Merdiven (stairs)', color: '#f59e0b' },
+        { id: 'elevator', label: 'Asansör (elevator)', color: '#22d3ee' },
+        { id: 'staffElevator', label: 'Personel Asansörü (staffElevator)', color: '#f43f5e' },
+        { id: 'entrance', label: 'Giriş (entrance)', color: '#10b981' },
+        { id: 'wc', label: 'WC (wc)', color: '#2dd4bf' },
+        { id: 'canteen', label: 'Kantin (canteen)', color: '#fb923c' },
+        { id: 'conference', label: 'Konferans (conference)', color: '#e879f9' },
+        { id: 'other', label: 'Diğer (other)', color: '#cbd5e1' },
+      ];
+
+      const EDGE_TYPE_DEFAULT_WEIGHTS = {
+        corridor: 0.15,
+        stairs: 0.30,
+        elevator: 0.50,
+        staffElevator: 0.50,
+        blockTransition: 0.40,
+      };
+
+      const NODE_TYPE_MAP = Object.fromEntries(NODE_TYPES.map((t) => [t.id, t]));
+      const VALID_BLOCK_IDS = new Set(BLOCKS.map((b) => b.id));
+      const VALID_NODE_TYPES = new Set(NODE_TYPES.map((t) => t.id));
+      const VALID_EDGE_TYPES = new Set(Object.keys(EDGE_TYPE_DEFAULT_WEIGHTS));
+
+      // ============================================================
+      // 2. Application State
+      // ============================================================
+      const state = {
+        nodes: [],
+        edges: [],
+        activeBlock: 'C',
+        activeFloor: 0,
+        mode: 'addNode', // 'addNode' | 'connectEdge' | 'select' | 'delete'
+        selectedNodeId: null,
+        pendingEdgeFromId: null,
+        hoveredNodeId: null,
+        hoveredEdgeIndex: -1,
+        draggingNodeId: null,
+        // Per (block_floor) background image cache (in-memory only)
+        // Entry: { img: HTMLImageElement, fileName: string, rotation: 0|90|180|270, renderedCanvas: HTMLCanvasElement }
+        floorImages: {},
+        // Viewport transform: screen = world * scale + offset
+        view: {
+          scale: 1,
+          offsetX: 0,
+          offsetY: 0,
+        },
+        isPanning: false,
+        spacePressed: false,
+        panStartScreen: { x: 0, y: 0 },
+        panStartOffset: { x: 0, y: 0 },
+        mouseWorld: { x: 0, y: 0 },
+        mouseNorm: { x: 0, y: 0 },
+      };
+
+      const DEFAULT_VIRTUAL_W = 1200;
+      const DEFAULT_VIRTUAL_H = 800;
+
+      // ============================================================
+      // 3. DOM Elements
+      // ============================================================
+      const canvas = document.getElementById('mapCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const elBlockSelector = document.getElementById('blockSelector');
+      const elFloorSelector = document.getElementById('floorSelector');
+      const elBlockDisplayName = document.getElementById('blockDisplayName');
+      const elActiveFloorBadge = document.getElementById('activeFloorBadge');
+      const elSaveStatusText = document.getElementById('saveStatusText');
+
+      const elImageFileInput = document.getElementById('imageFileInput');
+      const elBtnUploadImage = document.getElementById('btnUploadImage');
+      const elBtnClearImage = document.getElementById('btnClearImage');
+      const elBtnRotateLeft = document.getElementById('btnRotateLeft');
+      const elBtnRotateRight = document.getElementById('btnRotateRight');
+      const elRotationBadge = document.getElementById('rotationBadge');
+      const elImageFileMeta = document.getElementById('imageFileMeta');
+
+      const elModeSelector = document.getElementById('modeSelector');
+      const elCanvasHint = document.getElementById('canvasHint');
+
+      const elCrossFromSelect = document.getElementById('crossFromSelect');
+      const elCrossToSelect = document.getElementById('crossToSelect');
+      const elCrossTypeSelect = document.getElementById('crossTypeSelect');
+      const elCrossWeightInput = document.getElementById('crossWeightInput');
+      const elBtnAddCrossEdge = document.getElementById('btnAddCrossEdge');
+      const elCrossEdgesList = document.getElementById('crossEdgesList');
+      const elCrossEdgeCount = document.getElementById('crossEdgeCount');
+
+      const elBtnZoomIn = document.getElementById('btnZoomIn');
+      const elBtnZoomOut = document.getElementById('btnZoomOut');
+      const elBtnZoomFit = document.getElementById('btnZoomFit');
+
+      const elStatFloorNodes = document.getElementById('statFloorNodes');
+      const elStatFloorEdges = document.getElementById('statFloorEdges');
+      const elStatTotalNodes = document.getElementById('statTotalNodes');
+      const elStatTotalEdges = document.getElementById('statTotalEdges');
+      const elStatCoords = document.getElementById('statCoords');
+      const elStatZoom = document.getElementById('statZoom');
+
+      const elSelectedNodeBadge = document.getElementById('selectedNodeBadge');
+      const elNodeEmptyState = document.getElementById('nodeEmptyState');
+      const elNodeForm = document.getElementById('nodeForm');
+      const elPropId = document.getElementById('propId');
+      const elPropName = document.getElementById('propName');
+      const elPropType = document.getElementById('propType');
+      const elPropBlock = document.getElementById('propBlock');
+      const elPropFloor = document.getElementById('propFloor');
+      const elPropX = document.getElementById('propX');
+      const elPropY = document.getElementById('propY');
+      const elPropKeywords = document.getElementById('propKeywords');
+      const elPropQrCode = document.getElementById('propQrCode');
+      const elBtnDeleteSelectedNode = document.getElementById('btnDeleteSelectedNode');
+      const elSelectedNodeEdges = document.getElementById('selectedNodeEdges');
+      const elNodeEdgeCount = document.getElementById('nodeEdgeCount');
+
+      const elJsonFileInput = document.getElementById('jsonFileInput');
+      const elBtnExportJson = document.getElementById('btnExportJson');
+      const elBtnImportJson = document.getElementById('btnImportJson');
+      const elBtnResetAll = document.getElementById('btnResetAll');
+      const elLegendGrid = document.getElementById('legendGrid');
+      const elToast = document.getElementById('toast');
+
+      // ============================================================
+      // 4. Utility Helpers
+      // ============================================================
+      function round4(val) {
+        return Math.round(val * 10000) / 10000;
+      }
+
+      function clamp01(val) {
+        return Math.max(0, Math.min(1, val));
+      }
+
+      function floorKey(block = state.activeBlock, floor = state.activeFloor) {
+        return `${block}_${floor}`;
+      }
+
+      function getActiveImageEntry() {
+        return state.floorImages[floorKey()] || null;
+      }
+
+      function getWorldSize() {
+        const entry = getActiveImageEntry();
+        if (entry && entry.renderedCanvas) {
+          return {
+            width: entry.renderedCanvas.width,
+            height: entry.renderedCanvas.height,
+          };
+        }
+        return { width: DEFAULT_VIRTUAL_W, height: DEFAULT_VIRTUAL_H };
+      }
+
+      function getNodeById(id) {
+        return state.nodes.find((n) => n.id === id) || null;
+      }
+
+      function getVisibleNodes() {
+        return state.nodes.filter(
+          (n) => n.block === state.activeBlock && n.floor === state.activeFloor
+        );
+      }
+
+      function getVisibleEdgeEntries() {
+        const result = [];
+        for (let i = 0; i < state.edges.length; i++) {
+          const edge = state.edges[i];
+          const fromNode = getNodeById(edge.from);
+          const toNode = getNodeById(edge.to);
+          if (!fromNode || !toNode) continue;
+          if (
+            fromNode.block === state.activeBlock &&
+            fromNode.floor === state.activeFloor &&
+            toNode.block === state.activeBlock &&
+            toNode.floor === state.activeFloor
+          ) {
+            result.push({ index: i, edge, fromNode, toNode });
+          }
+        }
+        return result;
+      }
+
+      function hasCrossConnection(nodeId) {
+        const node = getNodeById(nodeId);
+        if (!node) return false;
+        return state.edges.some((edge) => {
+          if (edge.from !== nodeId && edge.to !== nodeId) return false;
+          const otherId = edge.from === nodeId ? edge.to : edge.from;
+          const other = getNodeById(otherId);
+          if (!other) return false;
+          return other.block !== node.block || other.floor !== node.floor;
+        });
+      }
+
+      function edgeExists(a, b) {
+        return state.edges.some(
+          (e) => (e.from === a && e.to === b) || (e.from === b && e.to === a)
+        );
+      }
+
+      function generateNodeId(block, floor) {
+        const floorPrefix = floor < 0 ? `m${Math.abs(floor)}` : `${floor}`;
+        const prefix = `${block.toLowerCase()}_${floorPrefix}_`;
+        let counter = 1;
+        while (getNodeById(`${prefix}n${counter}`)) {
+          counter++;
+        }
+        return `${prefix}n${counter}`;
+      }
+
+      let toastTimer = null;
+      function showToast(message, isError = false) {
+        elToast.textContent = message;
+        elToast.classList.toggle('error', isError);
+        elToast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          elToast.classList.remove('show');
+        }, 2400);
+      }
+
+      // ============================================================
+      // 5. Persistence (localStorage)
+      // ============================================================
+      function saveToLocalStorage() {
+        try {
+          const payload = {
+            nodes: state.nodes,
+            edges: state.edges,
+            activeBlock: state.activeBlock,
+            activeFloor: state.activeFloor,
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+          const now = new Date();
+          const hh = String(now.getHours()).padStart(2, '0');
+          const mm = String(now.getMinutes()).padStart(2, '0');
+          const ss = String(now.getSeconds()).padStart(2, '0');
+          elSaveStatusText.textContent = `Kaydedildi (${hh}:${mm}:${ss})`;
+        } catch (err) {
+          elSaveStatusText.textContent = 'localStorage hatası';
+        }
+      }
+
+      function loadFromLocalStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.nodes) && Array.isArray(parsed.edges)) {
+            state.nodes = parsed.nodes;
+            state.edges = parsed.edges;
+            if (VALID_BLOCK_IDS.has(parsed.activeBlock)) {
+              state.activeBlock = parsed.activeBlock;
+            }
+            if (FLOORS.includes(parsed.activeFloor)) {
+              state.activeFloor = parsed.activeFloor;
+            }
+            elSaveStatusText.textContent = 'Önceki oturum yüklendi';
+          }
+        } catch (_) {
+          // Ignore corrupted storage
+        }
+      }
+
+      // ============================================================
+      // 6. Image Rotation & Offscreen Rendering
+      // ============================================================
+      function buildRotatedCanvas(img, rotation) {
+        const off = document.createElement('canvas');
+        const swap = rotation === 90 || rotation === 270;
+        off.width = swap ? img.naturalHeight : img.naturalWidth;
+        off.height = swap ? img.naturalWidth : img.naturalHeight;
+
+        const octx = off.getContext('2d');
+        octx.save();
+        octx.translate(off.width / 2, off.height / 2);
+        octx.rotate((rotation * Math.PI) / 180);
+        octx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+        octx.restore();
+        return off;
+      }
+
+      function updateImageControlsUI() {
+        const entry = getActiveImageEntry();
+        if (entry) {
+          elBtnRotateLeft.disabled = false;
+          elBtnRotateRight.disabled = false;
+          elBtnClearImage.disabled = false;
+          elRotationBadge.textContent = `${entry.rotation}°`;
+          elImageFileMeta.textContent = `${entry.fileName} (${entry.renderedCanvas.width}×${entry.renderedCanvas.height}px)`;
+        } else {
+          elBtnRotateLeft.disabled = true;
+          elBtnRotateRight.disabled = true;
+          elBtnClearImage.disabled = true;
+          elRotationBadge.textContent = '0°';
+          elImageFileMeta.textContent = 'Görsel yüklenmedi (varsayılan ızgara aktif)';
+        }
+      }
+
+      function rotateActiveImage(deltaDeg) {
+        const entry = getActiveImageEntry();
+        if (!entry) return;
+        entry.rotation = (entry.rotation + deltaDeg + 360) % 360;
+        entry.renderedCanvas = buildRotatedCanvas(entry.img, entry.rotation);
+        updateImageControlsUI();
+        fitView();
+        render();
+        showToast(`Görsel ${entry.rotation}° döndürüldü`);
+      }
+
+      // ============================================================
+      // 7. Coordinate Transforms & Hit Testing
+      // ============================================================
+      function screenToWorld(sx, sy) {
+        return {
+          x: (sx - state.view.offsetX) / state.view.scale,
+          y: (sy - state.view.offsetY) / state.view.scale,
+        };
+      }
+
+      function worldToScreen(wx, wy) {
+        return {
+          x: wx * state.view.scale + state.view.offsetX,
+          y: wy * state.view.scale + state.view.offsetY,
+        };
+      }
+
+      function worldToNorm(wx, wy) {
+        const { width, height } = getWorldSize();
+        return {
+          x: round4(clamp01(wx / width)),
+          y: round4(clamp01(wy / height)),
+        };
+      }
+
+      function normToWorld(nx, ny) {
+        const { width, height } = getWorldSize();
+        return {
+          x: nx * width,
+          y: ny * height,
+        };
+      }
+
+      function fitView() {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        const { width, height } = getWorldSize();
+        const pad = 48;
+        const scaleX = (rect.width - pad * 2) / width;
+        const scaleY = (rect.height - pad * 2) / height;
+        const scale = Math.max(0.15, Math.min(scaleX, scaleY, 2.0));
+        state.view.scale = scale;
+        state.view.offsetX = (rect.width - width * scale) / 2;
+        state.view.offsetY = (rect.height - height * scale) / 2;
+        elStatZoom.textContent = `${Math.round(scale * 100)}%`;
+      }
+
+      function hitTestNode(sx, sy) {
+        const visible = getVisibleNodes();
+        const hitRadius = 13;
+        for (let i = visible.length - 1; i >= 0; i--) {
+          const node = visible[i];
+          const w = normToWorld(node.x, node.y);
+          const s = worldToScreen(w.x, w.y);
+          const dist = Math.hypot(sx - s.x, sy - s.y);
+          if (dist <= hitRadius) return node;
+        }
+        return null;
+      }
+
+      function pointToSegmentDist(px, py, x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+        let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+        return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+      }
+
+      function hitTestEdge(sx, sy) {
+        const visibleEdges = getVisibleEdgeEntries();
+        let bestIdx = -1;
+        let bestDist = 9;
+        for (const item of visibleEdges) {
+          const p1 = worldToScreen(...Object.values(normToWorld(item.fromNode.x, item.fromNode.y)));
+          const p2 = worldToScreen(...Object.values(normToWorld(item.toNode.x, item.toNode.y)));
+          const d = pointToSegmentDist(sx, sy, p1.x, p1.y, p2.x, p2.y);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = item.index;
+          }
+        }
+        return bestIdx;
+      }
+
+      // ============================================================
+      // 8. Graph Mutation Operations
+      // ============================================================
+      function addNodeAt(nx, ny) {
+        const id = generateNodeId(state.activeBlock, state.activeFloor);
+        const node = {
+          id,
+          name: id.toUpperCase(),
+          block: state.activeBlock,
+          floor: state.activeFloor,
+          x: round4(clamp01(nx)),
+          y: round4(clamp01(ny)),
+          type: 'room',
+          keywords: [],
+          qrCode: null,
+        };
+        state.nodes.push(node);
+        state.selectedNodeId = node.id;
+        saveToLocalStorage();
+        syncAllUI();
+        render();
+        elPropName.focus();
+        elPropName.select();
+      }
+
+      function addSameFloorEdge(fromId, toId) {
+        if (fromId === toId) return;
+        if (edgeExists(fromId, toId)) {
+          showToast('Bu iki düğüm zaten bağlı', true);
+          return;
+        }
+        const a = getNodeById(fromId);
+        const b = getNodeById(toId);
+        if (!a || !b) return;
+        const dist = round4(Math.hypot(b.x - a.x, b.y - a.y));
+        state.edges.push({
+          from: fromId,
+          to: toId,
+          weight: Math.max(0.0001, dist),
+          type: 'corridor',
+        });
+        saveToLocalStorage();
+        syncAllUI();
+        render();
+        showToast(`Kenar eklendi (ağırlık: ${dist.toFixed(4)})`);
+      }
+
+      function recalcConnectedIntraFloorEdges(nodeId) {
+        const node = getNodeById(nodeId);
+        if (!node) return;
+        for (const edge of state.edges) {
+          if (edge.from !== nodeId && edge.to !== nodeId) continue;
+          if (edge.type !== 'corridor') continue;
+          const otherId = edge.from === nodeId ? edge.to : edge.from;
+          const other = getNodeById(otherId);
+          if (!other) continue;
+          if (other.block === node.block && other.floor === node.floor) {
+            edge.weight = Math.max(
+              0.0001,
+              round4(Math.hypot(other.x - node.x, other.y - node.y))
+            );
+          }
+        }
+      }
+
+      function deleteNode(nodeId) {
+        state.nodes = state.nodes.filter((n) => n.id !== nodeId);
+        state.edges = state.edges.filter((e) => e.from !== nodeId && e.to !== nodeId);
+        if (state.selectedNodeId === nodeId) state.selectedNodeId = null;
+        if (state.pendingEdgeFromId === nodeId) state.pendingEdgeFromId = null;
+        saveToLocalStorage();
+        syncAllUI();
+        render();
+        showToast(`Düğüm silindi (${nodeId})`);
+      }
+
+      function deleteEdgeAt(index) {
+        if (index < 0 || index >= state.edges.length) return;
+        state.edges.splice(index, 1);
+        saveToLocalStorage();
+        syncAllUI();
+        render();
+        showToast('Kenar silindi');
+      }
+
+      // ============================================================
+      // 9. Canvas Rendering
+      // ============================================================
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        render();
+      }
+
+      function render() {
+        const rect = canvas.getBoundingClientRect();
+        const cw = rect.width;
+        const ch = rect.height;
+
+        ctx.clearRect(0, 0, cw, ch);
+        ctx.fillStyle = '#080d1a';
+        ctx.fillRect(0, 0, cw, ch);
+
+        const { width: worldW, height: worldH } = getWorldSize();
+        const entry = getActiveImageEntry();
+
+        ctx.save();
+        ctx.translate(state.view.offsetX, state.view.offsetY);
+        ctx.scale(state.view.scale, state.view.scale);
+
+        // Floorplan background (uploaded image or blueprint grid)
+        if (entry && entry.renderedCanvas) {
+          ctx.drawImage(entry.renderedCanvas, 0, 0);
+        } else {
+          ctx.fillStyle = '#0d1526';
+          ctx.fillRect(0, 0, worldW, worldH);
+
+          // Grid lines
+          ctx.strokeStyle = '#17233b';
+          ctx.lineWidth = 1 / state.view.scale;
+          const step = 40;
+          ctx.beginPath();
+          for (let x = step; x < worldW; x += step) {
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, worldH);
+          }
+          for (let y = step; y < worldH; y += step) {
+            ctx.moveTo(0, y);
+            ctx.lineTo(worldW, y);
+          }
+          ctx.stroke();
+        }
+
+        // Floorplan outer frame
+        ctx.strokeStyle = '#33486b';
+        ctx.lineWidth = 2 / state.view.scale;
+        ctx.strokeRect(0, 0, worldW, worldH);
+
+        ctx.restore();
+
+        // Draw edges in screen space for consistent stroke widths & crisp labels
+        const visibleEdges = getVisibleEdgeEntries();
+        for (const item of visibleEdges) {
+          const p1 = worldToScreen(...Object.values(normToWorld(item.fromNode.x, item.fromNode.y)));
+          const p2 = worldToScreen(...Object.values(normToWorld(item.toNode.x, item.toNode.y)));
+          const isHoveredDelete = state.mode === 'delete' && state.hoveredEdgeIndex === item.index;
+
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.strokeStyle = isHoveredDelete ? '#f43f5e' : '#64748b';
+          ctx.lineWidth = isHoveredDelete ? 4 : 2.5;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          // Edge weight pill when zoomed in or hovered
+          if (state.view.scale >= 0.7 || isHoveredDelete) {
+            const mx = (p1.x + p2.x) / 2;
+            const my = (p1.y + p2.y) / 2;
+            const label = Number(item.edge.weight).toFixed(3);
+            ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
+            const tw = ctx.measureText(label).width;
+            ctx.fillStyle = 'rgba(11, 17, 32, 0.85)';
+            ctx.fillRect(mx - tw / 2 - 4, my - 7, tw + 8, 14);
+            ctx.fillStyle = isHoveredDelete ? '#fecdd3' : '#94a3b8';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, mx, my);
+          }
+        }
+
+        // Pending edge preview line
+        if (state.mode === 'connectEdge' && state.pendingEdgeFromId) {
+          const fromNode = getNodeById(state.pendingEdgeFromId);
+          if (
+            fromNode &&
+            fromNode.block === state.activeBlock &&
+            fromNode.floor === state.activeFloor
+          ) {
+            const p1 = worldToScreen(...Object.values(normToWorld(fromNode.x, fromNode.y)));
+            const p2 = worldToScreen(state.mouseWorld.x, state.mouseWorld.y);
+            ctx.save();
+            ctx.setLineDash([6, 5]);
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // Draw nodes
+        const visibleNodes = getVisibleNodes();
+        for (const node of visibleNodes) {
+          const w = normToWorld(node.x, node.y);
+          const p = worldToScreen(w.x, w.y);
+          const typeInfo = NODE_TYPE_MAP[node.type] || NODE_TYPE_MAP.other;
+          const color = typeInfo.color;
+          const isSelected = node.id === state.selectedNodeId;
+          const isPending = node.id === state.pendingEdgeFromId;
+          const isHovered = node.id === state.hoveredNodeId;
+          const isDeleteHover = state.mode === 'delete' && isHovered;
+          const crossLinked = hasCrossConnection(node.id);
+
+          // Cross-floor/block outer ring indicator
+          if (crossLinked) {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 13, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(245, 158, 11, 0.75)';
+            ctx.lineWidth = 1.8;
+            ctx.stroke();
+          }
+
+          // Selection / pending / hover halo
+          if (isSelected || isPending || isHovered) {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 16, 0, Math.PI * 2);
+            ctx.fillStyle = isDeleteHover
+              ? 'rgba(244, 63, 94, 0.35)'
+              : isPending
+              ? 'rgba(56, 189, 248, 0.35)'
+              : 'rgba(255, 255, 255, 0.2)';
+            ctx.fill();
+          }
+
+          // Node dot
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, isSelected ? 8.5 : 7, 0, Math.PI * 2);
+          ctx.fillStyle = isDeleteHover ? '#f43f5e' : color;
+          ctx.fill();
+          ctx.lineWidth = isSelected ? 2.4 : 1.8;
+          ctx.strokeStyle = isSelected ? '#ffffff' : '#0b1120';
+          ctx.stroke();
+
+          // Label pill
+          const labelText = node.name ? `${node.name} (${node.id})` : node.id;
+          ctx.font = '500 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+          const tw = ctx.measureText(labelText).width;
+          const padX = 6;
+          const boxW = tw + padX * 2;
+          const boxH = 20;
+          const lx = p.x + 12;
+          const ly = p.y - boxH / 2;
+
+          ctx.fillStyle = 'rgba(11, 17, 32, 0.88)';
+          ctx.beginPath();
+          ctx.roundRect(lx, ly, boxW, boxH, 5);
+          ctx.fill();
+          ctx.strokeStyle = isSelected ? '#38bdf8' : 'rgba(148, 163, 184, 0.35)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          ctx.fillStyle = '#f1f5f9';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(labelText, lx + padX, p.y);
+        }
+
+        // Update stats
+        elStatFloorNodes.textContent = visibleNodes.length;
+        elStatFloorEdges.textContent = visibleEdges.length;
+        elStatTotalNodes.textContent = state.nodes.length;
+        elStatTotalEdges.textContent = state.edges.length;
+      }
+
+      // ============================================================
+      // 10. UI Synchronization
+      // ============================================================
+      function initStaticSelectors() {
+        // Block pills
+        elBlockSelector.innerHTML = '';
+        for (const block of BLOCKS) {
+          const btn = document.createElement('button');
+          btn.className = 'pill-btn';
+          btn.textContent = block.id;
+          btn.dataset.block = block.id;
+          btn.addEventListener('click', () => {
+            state.activeBlock = block.id;
+            state.pendingEdgeFromId = null;
+            syncBlockFloorUI();
+            updateImageControlsUI();
+            fitView();
+            saveToLocalStorage();
+            render();
+          });
+          elBlockSelector.appendChild(btn);
+        }
+
+        // Floor pills
+        elFloorSelector.innerHTML = '';
+        for (const floor of FLOORS) {
+          const btn = document.createElement('button');
+          btn.className = 'pill-btn';
+          btn.textContent = floor === 0 ? '0' : String(floor);
+          btn.dataset.floor = String(floor);
+          btn.addEventListener('click', () => {
+            state.activeFloor = floor;
+            state.pendingEdgeFromId = null;
+            syncBlockFloorUI();
+            updateImageControlsUI();
+            fitView();
+            saveToLocalStorage();
+            render();
+          });
+          elFloorSelector.appendChild(btn);
+        }
+
+        // Property dropdowns
+        elPropType.innerHTML = NODE_TYPES.map(
+          (t) => `<option value="${t.id}">${t.label}</option>`
+        ).join('');
+
+        elPropBlock.innerHTML = BLOCKS.map(
+          (b) => `<option value="${b.id}">${b.id} Blok</option>`
+        ).join('');
+
+        elPropFloor.innerHTML = FLOORS.map(
+          (f) => `<option value="${f}">${f === 0 ? '0 (Zemin)' : `Kat ${f}`}</option>`
+        ).join('');
+
+        // Legend
+        elLegendGrid.innerHTML = NODE_TYPES.map(
+          (t) => `
+            <div class="legend-item">
+              <span class="legend-dot" style="background: ${t.color}"></span>
+              <span>${t.label.split(' (')[0]}</span>
+            </div>
+          `
+        ).join('');
+      }
+
+      function syncBlockFloorUI() {
+        for (const btn of elBlockSelector.querySelectorAll('.pill-btn')) {
+          btn.classList.toggle('active', btn.dataset.block === state.activeBlock);
+        }
+        for (const btn of elFloorSelector.querySelectorAll('.pill-btn')) {
+          btn.classList.toggle('active', Number(btn.dataset.floor) === state.activeFloor);
+        }
+        const blockObj = BLOCKS.find((b) => b.id === state.activeBlock);
+        elBlockDisplayName.textContent = blockObj ? blockObj.label : state.activeBlock;
+        elActiveFloorBadge.textContent = `${state.activeBlock} • Kat ${state.activeFloor}`;
+      }
+
+      function setMode(mode) {
+        state.mode = mode;
+        state.pendingEdgeFromId = null;
+        for (const btn of elModeSelector.querySelectorAll('.mode-btn')) {
+          btn.classList.toggle('active', btn.dataset.mode === mode);
+        }
+        const hints = {
+          addNode: '<strong>Düğüm Ekle (N):</strong> Kat planına tıklayarak yeni düğüm ekleyin',
+          connectEdge: '<strong>Kenar Bağla (E):</strong> Sırayla iki düğüme tıklayın (ESC iptal)',
+          select: '<strong>Seç / Düzenle (S):</strong> Düğüme tıklayın veya sürükleyerek taşıyın',
+          delete: '<strong>Sil (D):</strong> Silmek istediğiniz düğüme veya kenara tıklayın',
+        };
+        elCanvasHint.innerHTML = `${hints[mode]} • <strong>Pan:</strong> Space+Sürükle / Orta Tuş • <strong>Zoom:</strong> Tekerlek`;
+        updateCursor();
+        render();
+      }
+
+      function updateCursor() {
+        if (state.isPanning) {
+          canvas.style.cursor = 'grabbing';
+        } else if (state.spacePressed) {
+          canvas.style.cursor = 'grab';
+        } else if (state.mode === 'addNode') {
+          canvas.style.cursor = 'crosshair';
+        } else if (state.mode === 'select') {
+          canvas.style.cursor = state.hoveredNodeId ? 'move' : 'default';
+        } else {
+          canvas.style.cursor = 'pointer';
+        }
+      }
+
+      function syncNodeInspector() {
+        const node = state.selectedNodeId ? getNodeById(state.selectedNodeId) : null;
+        if (!node) {
+          elSelectedNodeBadge.textContent = '—';
+          elNodeEmptyState.style.display = 'block';
+          elNodeForm.style.display = 'none';
+          return;
+        }
+
+        elSelectedNodeBadge.textContent = node.id;
+        elNodeEmptyState.style.display = 'none';
+        elNodeForm.style.display = 'flex';
+
+        elPropId.value = node.id;
+        elPropName.value = node.name;
+        elPropType.value = node.type;
+        elPropBlock.value = node.block;
+        elPropFloor.value = String(node.floor);
+        elPropX.value = Number(node.x).toFixed(4);
+        elPropY.value = Number(node.y).toFixed(4);
+        elPropKeywords.value = (node.keywords || []).join(', ');
+        elPropQrCode.value = node.qrCode || '';
+
+        // Connected edges for selected node
+        const connected = state.edges
+          .map((edge, index) => ({ edge, index }))
+          .filter(({ edge }) => edge.from === node.id || edge.to === node.id);
+
+        elNodeEdgeCount.textContent = String(connected.length);
+        if (connected.length === 0) {
+          elSelectedNodeEdges.innerHTML = '<div class="empty-note">Bağlı kenar yok</div>';
+        } else {
+          elSelectedNodeEdges.innerHTML = '';
+          for (const { edge, index } of connected) {
+            const otherId = edge.from === node.id ? edge.to : edge.from;
+            const other = getNodeById(otherId);
+            const item = document.createElement('div');
+            item.className = 'mini-item';
+            item.innerHTML = `
+              <div class="mini-item-info">
+                <span class="mini-item-title">↔ ${other ? other.name : otherId}</span>
+                <span class="mini-item-sub">${edge.type} • w:${Number(edge.weight).toFixed(3)} ${other ? `[${other.block}/${other.floor}]` : ''}</span>
+              </div>
+              <button class="icon-del" title="Kenarı sil">×</button>
+            `;
+            item.querySelector('.icon-del').addEventListener('click', () => deleteEdgeAt(index));
+            elSelectedNodeEdges.appendChild(item);
+          }
+        }
+      }
+
+      function syncCrossConnectionPanel() {
+        const prevFrom = elCrossFromSelect.value;
+        const prevTo = elCrossToSelect.value;
+
+        const sortedNodes = [...state.nodes].sort((a, b) => {
+          if (a.block !== b.block) return a.block.localeCompare(b.block);
+          if (a.floor !== b.floor) return a.floor - b.floor;
+          return a.name.localeCompare(b.name);
+        });
+
+        const optionsHtml = sortedNodes.length
+          ? sortedNodes
+              .map(
+                (n) =>
+                  `<option value="${n.id}">[${n.block} • Kat ${n.floor}] ${n.name} (${n.id})</option>`
+              )
+              .join('')
+          : '<option value="">Henüz düğüm yok</option>';
+
+        elCrossFromSelect.innerHTML = optionsHtml;
+        elCrossToSelect.innerHTML = optionsHtml;
+
+        if (prevFrom && getNodeById(prevFrom)) elCrossFromSelect.value = prevFrom;
+        if (prevTo && getNodeById(prevTo)) elCrossToSelect.value = prevTo;
+
+        // Cross-floor or cross-block edges list
+        const crossEdges = state.edges
+          .map((edge, index) => ({ edge, index }))
+          .filter(({ edge }) => {
+            const a = getNodeById(edge.from);
+            const b = getNodeById(edge.to);
+            if (!a || !b) return false;
+            return a.block !== b.block || a.floor !== b.floor || edge.type !== 'corridor';
+          });
+
+        elCrossEdgeCount.textContent = String(crossEdges.length);
+        if (crossEdges.length === 0) {
+          elCrossEdgesList.innerHTML =
+            '<div class="empty-note">Katlar/bloklar arası bağlantı yok</div>';
+        } else {
+          elCrossEdgesList.innerHTML = '';
+          for (const { edge, index } of crossEdges) {
+            const a = getNodeById(edge.from);
+            const b = getNodeById(edge.to);
+            const item = document.createElement('div');
+            item.className = 'mini-item';
+            item.innerHTML = `
+              <div class="mini-item-info">
+                <span class="mini-item-title">${a ? `[${a.block}/${a.floor}] ${a.name}` : edge.from} ↔ ${b ? `[${b.block}/${b.floor}] ${b.name}` : edge.to}</span>
+                <span class="mini-item-sub">${edge.type} • ağırlık: ${Number(edge.weight).toFixed(2)}</span>
+              </div>
+              <button class="icon-del" title="Bağlantıyı sil">×</button>
+            `;
+            item.querySelector('.icon-del').addEventListener('click', () => deleteEdgeAt(index));
+            elCrossEdgesList.appendChild(item);
+          }
+        }
+      }
+
+      function syncAllUI() {
+        syncBlockFloorUI();
+        syncNodeInspector();
+        syncCrossConnectionPanel();
+        updateImageControlsUI();
+      }
+
+      // ============================================================
+      // 11. Event Handlers
+      // ============================================================
+      // Mode buttons
+      for (const btn of elModeSelector.querySelectorAll('.mode-btn')) {
+        btn.addEventListener('click', () => setMode(btn.dataset.mode));
+      }
+
+      // Image upload & rotation
+      elBtnUploadImage.addEventListener('click', () => elImageFileInput.click());
+
+      elImageFileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const renderedCanvas = buildRotatedCanvas(img, 0);
+            state.floorImages[floorKey()] = {
+              img,
+              fileName: file.name,
+              rotation: 0,
+              renderedCanvas,
+            };
+            updateImageControlsUI();
+            fitView();
+            render();
+            showToast(`Görsel yüklendi: ${file.name}`);
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+        elImageFileInput.value = '';
+      });
+
+      elBtnClearImage.addEventListener('click', () => {
+        delete state.floorImages[floorKey()];
+        updateImageControlsUI();
+        fitView();
+        render();
+        showToast('Kat görseli kaldırıldı');
+      });
+
+      elBtnRotateLeft.addEventListener('click', () => rotateActiveImage(-90));
+      elBtnRotateRight.addEventListener('click', () => rotateActiveImage(90));
+
+      // Cross-floor/block connection
+      elCrossTypeSelect.addEventListener('change', () => {
+        const defWeight = EDGE_TYPE_DEFAULT_WEIGHTS[elCrossTypeSelect.value];
+        if (defWeight !== undefined) {
+          elCrossWeightInput.value = defWeight.toFixed(2);
+        }
+      });
+
+      elBtnAddCrossEdge.addEventListener('click', () => {
+        const fromId = elCrossFromSelect.value;
+        const toId = elCrossToSelect.value;
+        const type = elCrossTypeSelect.value;
+        const weight = parseFloat(elCrossWeightInput.value);
+
+        if (!fromId || !toId) {
+          showToast('Kaynak ve hedef düğüm seçin', true);
+          return;
+        }
+        if (fromId === toId) {
+          showToast('Kaynak ve hedef düğüm aynı olamaz', true);
+          return;
+        }
+        if (edgeExists(fromId, toId)) {
+          showToast('Bu iki düğüm arasında zaten bağlantı var', true);
+          return;
+        }
+        if (Number.isNaN(weight) || weight <= 0) {
+          showToast('Geçerli bir ağırlık girin (> 0)', true);
+          return;
+        }
+
+        state.edges.push({
+          from: fromId,
+          to: toId,
+          weight: round4(weight),
+          type,
+        });
+        saveToLocalStorage();
+        syncAllUI();
+        render();
+        showToast(`Bağlantı kuruldu (${type})`);
+      });
+
+      // Zoom toolbar
+      function zoomByFactor(factor, centerX, centerY) {
+        const rect = canvas.getBoundingClientRect();
+        const cx = centerX !== undefined ? centerX : rect.width / 2;
+        const cy = centerY !== undefined ? centerY : rect.height / 2;
+        const worldBefore = screenToWorld(cx, cy);
+        const newScale = Math.max(0.2, Math.min(8.0, state.view.scale * factor));
+        state.view.scale = newScale;
+        state.view.offsetX = cx - worldBefore.x * newScale;
+        state.view.offsetY = cy - worldBefore.y * newScale;
+        elStatZoom.textContent = `${Math.round(newScale * 100)}%`;
+        render();
+      }
+
+      elBtnZoomIn.addEventListener('click', () => zoomByFactor(1.25));
+      elBtnZoomOut.addEventListener('click', () => zoomByFactor(0.8));
+      elBtnZoomFit.addEventListener('click', () => {
+        fitView();
+        render();
+      });
+
+      // Canvas mouse interactions
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+        const factor = e.deltaY < 0 ? 1.12 : 0.89;
+        zoomByFactor(factor, sx, sy);
+      }, { passive: false });
+
+      canvas.addEventListener('mousedown', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+
+        // Pan with middle button or Space + left button
+        if (e.button === 1 || (e.button === 0 && state.spacePressed)) {
+          e.preventDefault();
+          state.isPanning = true;
+          state.panStartScreen = { x: e.clientX, y: e.clientY };
+          state.panStartOffset = { x: state.view.offsetX, y: state.view.offsetY };
+          updateCursor();
+          return;
+        }
+
+        if (e.button !== 0) return;
+
+        const hitNode = hitTestNode(sx, sy);
+
+        if (state.mode === 'addNode') {
+          if (hitNode) {
+            state.selectedNodeId = hitNode.id;
+            syncNodeInspector();
+            render();
+            return;
+          }
+          const w = screenToWorld(sx, sy);
+          const { width, height } = getWorldSize();
+          if (w.x < 0 || w.y < 0 || w.x > width || w.y > height) {
+            showToast('Lütfen kat planı sınırları içine tıklayın', true);
+            return;
+          }
+          const norm = worldToNorm(w.x, w.y);
+          addNodeAt(norm.x, norm.y);
+        } else if (state.mode === 'connectEdge') {
+          if (!hitNode) {
+            state.pendingEdgeFromId = null;
+            render();
+            return;
+          }
+          if (!state.pendingEdgeFromId) {
+            state.pendingEdgeFromId = hitNode.id;
+            state.selectedNodeId = hitNode.id;
+            syncNodeInspector();
+            render();
+          } else {
+            addSameFloorEdge(state.pendingEdgeFromId, hitNode.id);
+            state.pendingEdgeFromId = null;
+            render();
+          }
+        } else if (state.mode === 'select') {
+          if (hitNode) {
+            state.selectedNodeId = hitNode.id;
+            state.draggingNodeId = hitNode.id;
+            syncNodeInspector();
+            render();
+          } else {
+            state.selectedNodeId = null;
+            syncNodeInspector();
+            render();
+          }
+        } else if (state.mode === 'delete') {
+          if (hitNode) {
+            deleteNode(hitNode.id);
+          } else {
+            const hitEdgeIdx = hitTestEdge(sx, sy);
+            if (hitEdgeIdx !== -1) {
+              deleteEdgeAt(hitEdgeIdx);
+            }
+          }
+        }
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+
+        if (state.isPanning) {
+          state.view.offsetX = state.panStartOffset.x + (e.clientX - state.panStartScreen.x);
+          state.view.offsetY = state.panStartOffset.y + (e.clientY - state.panStartScreen.y);
+          render();
+          return;
+        }
+
+        const w = screenToWorld(sx, sy);
+        state.mouseWorld = w;
+        state.mouseNorm = worldToNorm(w.x, w.y);
+        elStatCoords.textContent = `x: ${state.mouseNorm.x.toFixed(4)}, y: ${state.mouseNorm.y.toFixed(4)}`;
+
+        if (state.draggingNodeId) {
+          const node = getNodeById(state.draggingNodeId);
+          if (node) {
+            node.x = state.mouseNorm.x;
+            node.y = state.mouseNorm.y;
+            recalcConnectedIntraFloorEdges(node.id);
+            elPropX.value = node.x.toFixed(4);
+            elPropY.value = node.y.toFixed(4);
+            render();
+          }
+          return;
+        }
+
+        // Hover feedback
+        const prevHoverNode = state.hoveredNodeId;
+        const prevHoverEdge = state.hoveredEdgeIndex;
+        const hitNode = hitTestNode(sx, sy);
+        state.hoveredNodeId = hitNode ? hitNode.id : null;
+        state.hoveredEdgeIndex =
+          state.mode === 'delete' && !hitNode ? hitTestEdge(sx, sy) : -1;
+
+        if (
+          prevHoverNode !== state.hoveredNodeId ||
+          prevHoverEdge !== state.hoveredEdgeIndex ||
+          state.pendingEdgeFromId
+        ) {
+          updateCursor();
+          render();
+        }
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (state.isPanning) {
+          state.isPanning = false;
+          updateCursor();
+        }
+        if (state.draggingNodeId) {
+          state.draggingNodeId = null;
+          saveToLocalStorage();
+          syncNodeInspector();
+        }
+      });
+
+      // Keyboard shortcuts
+      window.addEventListener('keydown', (e) => {
+        const tag = document.activeElement?.tagName;
+        const inInput = tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
+
+        if (e.code === 'Space' && !inInput) {
+          e.preventDefault();
+          state.spacePressed = true;
+          updateCursor();
+          return;
+        }
+
+        if (inInput) return;
+
+        const key = e.key.toLowerCase();
+        if (key === 'n') setMode('addNode');
+        else if (key === 'e') setMode('connectEdge');
+        else if (key === 's') setMode('select');
+        else if (key === 'd') setMode('delete');
+        else if (key === '0') {
+          fitView();
+          render();
+        } else if (e.key === 'Escape') {
+          state.pendingEdgeFromId = null;
+          render();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') {
+          state.spacePressed = false;
+          updateCursor();
+        }
+      });
+
+      // Right Inspector live editing
+      elPropId.addEventListener('change', () => {
+        const node = getNodeById(state.selectedNodeId);
+        if (!node) return;
+        const newId = elPropId.value.trim();
+        if (!newId) {
+          elPropId.value = node.id;
+          showToast('ID boş olamaz', true);
+          return;
+        }
+        if (newId !== node.id && getNodeById(newId)) {
+          elPropId.value = node.id;
+          showToast('Bu ID zaten kullanılıyor', true);
+          return;
+        }
+        const oldId = node.id;
+        node.id = newId;
+        for (const edge of state.edges) {
+          if (edge.from === oldId) edge.from = newId;
+          if (edge.to === oldId) edge.to = newId;
+        }
+        state.selectedNodeId = newId;
+        saveToLocalStorage();
+        syncAllUI();
+        render();
+      });
+
+      elPropName.addEventListener('input', () => {
+        const node = getNodeById(state.selectedNodeId);
+        if (!node) return;
+        node.name = elPropName.value;
+        saveToLocalStorage();
+        syncCrossConnectionPanel();
+        render();
+      });
+
+      elPropType.addEventListener('change', () => {
+        const node = getNodeById(state.selectedNodeId);
+        if (!node) return;
+        node.type = elPropType.value;
+        saveToLocalStorage();
+        render();
+      });
+
+      elPropBlock.addEventListener('change', () => {
+        const node = getNodeById(state.selectedNodeId);
+        if (!node) return;
+        node.block = elPropBlock.value;
+        saveToLocalStorage();
+        syncAllUI();
+        render();
+      });
+
+      elPropFloor.addEventListener('change', () => {
+        const node = getNodeById(state.selectedNodeId);
+        if (!node) return;
+        node.floor = Number(elPropFloor.value);
+        saveToLocalStorage();
+        syncAllUI();
+        render();
+      });
+
+      elPropX.addEventListener('change', () => {
+        const node = getNodeById(state.selectedNodeId);
+        if (!node) return;
+        const val = parseFloat(elPropX.value);
+        if (Number.isNaN(val)) return;
+        node.x = round4(clamp01(val));
+        elPropX.value = node.x.toFixed(4);
+        recalcConnectedIntraFloorEdges(node.id);
+        saveToLocalStorage();
+        syncNodeInspector();
+        render();
+      });
+
+      elPropY.addEventListener('change', () => {
+        const node = getNodeById(state.selectedNodeId);
+        if (!node) return;
+        const val = parseFloat(elPropY.value);
+        if (Number.isNaN(val)) return;
+        node.y = round4(clamp01(val));
+        elPropY.value = node.y.toFixed(4);
+        recalcConnectedIntraFloorEdges(node.id);
+        saveToLocalStorage();
+        syncNodeInspector();
+        render();
+      });
+
+      elPropKeywords.addEventListener('input', () => {
+        const node = getNodeById(state.selectedNodeId);
+        if (!node) return;
+        node.keywords = elPropKeywords.value
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+        saveToLocalStorage();
+      });
+
+      elPropQrCode.addEventListener('input', () => {
+        const node = getNodeById(state.selectedNodeId);
+        if (!node) return;
+        const trimmed = elPropQrCode.value.trim();
+        node.qrCode = trimmed.length > 0 ? trimmed : null;
+        saveToLocalStorage();
+      });
+
+      elBtnDeleteSelectedNode.addEventListener('click', () => {
+        if (!state.selectedNodeId) return;
+        deleteNode(state.selectedNodeId);
+      });
+
+      // JSON Export
+      elBtnExportJson.addEventListener('click', () => {
+        const payload = {
+          nodes: state.nodes.map((n) => ({
+            id: n.id,
+            name: n.name,
+            block: n.block,
+            floor: Number(n.floor),
+            x: round4(clamp01(Number(n.x))),
+            y: round4(clamp01(Number(n.y))),
+            type: n.type,
+            keywords: Array.isArray(n.keywords) ? n.keywords : [],
+            qrCode: n.qrCode || null,
+          })),
+          edges: state.edges.map((e) => ({
+            from: e.from,
+            to: e.to,
+            weight: round4(Number(e.weight)),
+            type: e.type,
+          })),
+        };
+
+        const blob = new Blob([JSON.stringify(payload, null, 2)], {
+          type: 'application/json',
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'graph_data.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast(`graph_data.json indirildi (${payload.nodes.length} düğüm)`);
+      });
+
+      // JSON Import
+      elBtnImportJson.addEventListener('click', () => elJsonFileInput.click());
+
+      elJsonFileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (!Array.isArray(parsed.nodes) || !Array.isArray(parsed.edges)) {
+              throw new Error('JSON içinde "nodes" ve "edges" dizileri bulunamadı.');
+            }
+
+            const importedNodes = parsed.nodes.map((n) => ({
+              id: String(n.id),
+              name: String(n.name ?? n.id),
+              block: VALID_BLOCK_IDS.has(String(n.block).toUpperCase())
+                ? String(n.block).toUpperCase()
+                : 'C',
+              floor: Number.isFinite(Number(n.floor)) ? Math.trunc(Number(n.floor)) : 0,
+              x: round4(clamp01(Number(n.x ?? 0.5))),
+              y: round4(clamp01(Number(n.y ?? 0.5))),
+              type: VALID_NODE_TYPES.has(n.type) ? n.type : 'other',
+              keywords: Array.isArray(n.keywords) ? n.keywords.map(String) : [],
+              qrCode: n.qrCode ? String(n.qrCode) : null,
+            }));
+
+            const importedEdges = parsed.edges.map((ed) => ({
+              from: String(ed.from),
+              to: String(ed.to),
+              weight: Number.isFinite(Number(ed.weight)) ? round4(Number(ed.weight)) : 0.1,
+              type: VALID_EDGE_TYPES.has(ed.type) ? ed.type : 'corridor',
+            }));
+
+            state.nodes = importedNodes;
+            state.edges = importedEdges;
+            state.selectedNodeId = null;
+            state.pendingEdgeFromId = null;
+
+            // If active floor has no nodes, switch to first imported node's block/floor
+            if (getVisibleNodes().length === 0 && state.nodes.length > 0) {
+              state.activeBlock = state.nodes[0].block;
+              state.activeFloor = state.nodes[0].floor;
+            }
+
+            saveToLocalStorage();
+            syncAllUI();
+            fitView();
+            render();
+            showToast(
+              `İçe aktarıldı: ${importedNodes.length} düğüm, ${importedEdges.length} kenar`
+            );
+          } catch (err) {
+            showToast(`JSON yükleme hatası: ${err.message}`, true);
+          }
+        };
+        reader.readAsText(file, 'utf-8');
+        elJsonFileInput.value = '';
+      });
+
+      // Reset All
+      elBtnResetAll.addEventListener('click', () => {
+        if (
+          !confirm(
+            'Tüm düğüm ve kenar verileri silinecek ve localStorage sıfırlanacak. Devam edilsin mi?'
+          )
+        ) {
+          return;
+        }
+        state.nodes = [];
+        state.edges = [];
+        state.selectedNodeId = null;
+        state.pendingEdgeFromId = null;
+        localStorage.removeItem(STORAGE_KEY);
+        elSaveStatusText.textContent = 'Sıfırlandı';
+        syncAllUI();
+        render();
+        showToast('Tüm veriler sıfırlandı');
+      });
+
+      // ============================================================
+      // 12. Bootstrap
+      // ============================================================
+      initStaticSelectors();
+      loadFromLocalStorage();
+      syncAllUI();
+
+      const resizeObserver = new ResizeObserver(() => {
+        resizeCanvas();
+      });
+      resizeObserver.observe(canvas.parentElement);
+
+      requestAnimationFrame(() => {
+        resizeCanvas();
+        fitView();
+        render();
+      });
+    })();
+  </script>
+</body>
+</html>

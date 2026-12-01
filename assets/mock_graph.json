@@ -1,0 +1,308 @@
+{
+  "nodes": [
+    {
+      "id": "f_0_entrance",
+      "name": "Fakülte Girişi",
+      "block": "F",
+      "floor": 0,
+      "x": 0.50,
+      "y": 0.85,
+      "type": "entrance",
+      "keywords": ["ana giriş", "kapı", "fakülte", "turnike"],
+      "qrCode": "QR-F-0-ENTRANCE"
+    },
+    {
+      "id": "f_0_dekanlik_koridor",
+      "name": "Dekanlık Önü Koridor",
+      "block": "F",
+      "floor": 0,
+      "x": 0.50,
+      "y": 0.50,
+      "type": "corridor",
+      "keywords": ["dekanlık", "ana koridor", "merkez", "geçiş"],
+      "qrCode": "QR-F-0-CORRIDOR"
+    },
+    {
+      "id": "f_0_canteen",
+      "name": "Kantin",
+      "block": "F",
+      "floor": 0,
+      "x": 0.22,
+      "y": 0.52,
+      "type": "canteen",
+      "keywords": ["kantin", "kafeterya", "yemek", "çay", "kahve"],
+      "qrCode": "QR-F-0-CANTEEN"
+    },
+    {
+      "id": "f_0_conference",
+      "name": "Konferans Salonu Girişi",
+      "block": "F",
+      "floor": 0,
+      "x": 0.78,
+      "y": 0.30,
+      "type": "conference",
+      "keywords": ["konferans", "salon", "etkinlik", "seminer"],
+      "qrCode": "QR-F-0-CONF"
+    },
+    {
+      "id": "c_0_entrance",
+      "name": "C Blok Giriş",
+      "block": "C",
+      "floor": 0,
+      "x": 0.16,
+      "y": 0.50,
+      "type": "entrance",
+      "keywords": ["c blok", "elektrik", "giriş", "koridor"],
+      "qrCode": "QR-C-0-ENTRANCE"
+    },
+    {
+      "id": "c_0_stairs",
+      "name": "C Zemin Merdiven",
+      "block": "C",
+      "floor": 0,
+      "x": 0.42,
+      "y": 0.28,
+      "type": "stairs",
+      "keywords": ["merdiven", "c blok", "zemin"],
+      "qrCode": "QR-C-0-STAIRS"
+    },
+    {
+      "id": "c_0_elevator",
+      "name": "C Zemin Asansör",
+      "block": "C",
+      "floor": 0,
+      "x": 0.50,
+      "y": 0.55,
+      "type": "elevator",
+      "keywords": ["asansör", "öğrenci asansörü", "c blok"],
+      "qrCode": "QR-C-0-ELEV"
+    },
+    {
+      "id": "c_0_staff_elevator",
+      "name": "C Zemin Personel Asansörü",
+      "block": "C",
+      "floor": 0,
+      "x": 0.64,
+      "y": 0.78,
+      "type": "staffElevator",
+      "keywords": ["personel asansörü", "akademik", "kapalı"],
+      "qrCode": "QR-C-0-STAFF-ELEV"
+    },
+    {
+      "id": "c_0_018",
+      "name": "C-018 Dersliği",
+      "block": "C",
+      "floor": 0,
+      "x": 0.82,
+      "y": 0.42,
+      "type": "room",
+      "keywords": ["c-018", "c018", "derslik", "sınıf"],
+      "qrCode": "QR-C-0-018"
+    },
+    {
+      "id": "c_1_stairs",
+      "name": "C 1. Kat Merdiven",
+      "block": "C",
+      "floor": 1,
+      "x": 0.42,
+      "y": 0.28,
+      "type": "stairs",
+      "keywords": ["merdiven", "c blok", "1. kat"],
+      "qrCode": "QR-C-1-STAIRS"
+    },
+    {
+      "id": "c_1_elevator",
+      "name": "C 1. Kat Asansör",
+      "block": "C",
+      "floor": 1,
+      "x": 0.50,
+      "y": 0.55,
+      "type": "elevator",
+      "keywords": ["asansör", "c blok", "1. kat"],
+      "qrCode": "QR-C-1-ELEV"
+    },
+    {
+      "id": "c_1_staff_elevator",
+      "name": "C 1. Kat Personel Asansörü",
+      "block": "C",
+      "floor": 1,
+      "x": 0.64,
+      "y": 0.78,
+      "type": "staffElevator",
+      "keywords": ["personel asansörü", "1. kat", "kapalı"],
+      "qrCode": "QR-C-1-STAFF-ELEV"
+    },
+    {
+      "id": "c_1_sekreterya",
+      "name": "Bölüm Sekreterya",
+      "block": "C",
+      "floor": 1,
+      "x": 0.20,
+      "y": 0.52,
+      "type": "office",
+      "keywords": ["sekreterya", "elektrik", "bölüm", "idari", "ofis"],
+      "qrCode": "QR-C-1-OFFICE"
+    },
+    {
+      "id": "c_1_106",
+      "name": "C-106",
+      "block": "C",
+      "floor": 1,
+      "x": 0.82,
+      "y": 0.42,
+      "type": "room",
+      "keywords": ["c-106", "c106", "derslik", "laboratuvar"],
+      "qrCode": "QR-C-1-106"
+    },
+    {
+      "id": "d_0_entrance",
+      "name": "D Blok Giriş",
+      "block": "D",
+      "floor": 0,
+      "x": 0.24,
+      "y": 0.50,
+      "type": "entrance",
+      "keywords": ["d blok", "bilgisayar", "giriş", "koridor"],
+      "qrCode": "QR-D-0-ENTRANCE"
+    },
+    {
+      "id": "d_0_006",
+      "name": "D-006 Dersliği",
+      "block": "D",
+      "floor": 0,
+      "x": 0.74,
+      "y": 0.50,
+      "type": "room",
+      "keywords": ["d-006", "d006", "derslik", "bilgisayar"],
+      "qrCode": "QR-D-0-006"
+    }
+  ],
+  "edges": [
+    {
+      "from": "f_0_entrance",
+      "to": "f_0_dekanlik_koridor",
+      "weight": 12.0,
+      "type": "corridor"
+    },
+    {
+      "from": "f_0_dekanlik_koridor",
+      "to": "f_0_canteen",
+      "weight": 15.0,
+      "type": "corridor"
+    },
+    {
+      "from": "f_0_dekanlik_koridor",
+      "to": "f_0_conference",
+      "weight": 18.0,
+      "type": "corridor"
+    },
+    {
+      "from": "f_0_dekanlik_koridor",
+      "to": "c_0_entrance",
+      "weight": 25.0,
+      "type": "blockTransition"
+    },
+    {
+      "from": "f_0_dekanlik_koridor",
+      "to": "d_0_entrance",
+      "weight": 28.0,
+      "type": "blockTransition"
+    },
+    {
+      "from": "c_0_entrance",
+      "to": "c_0_stairs",
+      "weight": 10.0,
+      "type": "corridor"
+    },
+    {
+      "from": "c_0_entrance",
+      "to": "c_0_elevator",
+      "weight": 12.0,
+      "type": "corridor"
+    },
+    {
+      "from": "c_0_stairs",
+      "to": "c_0_elevator",
+      "weight": 8.0,
+      "type": "corridor"
+    },
+    {
+      "from": "c_0_elevator",
+      "to": "c_0_staff_elevator",
+      "weight": 9.0,
+      "type": "corridor"
+    },
+    {
+      "from": "c_0_elevator",
+      "to": "c_0_018",
+      "weight": 14.0,
+      "type": "corridor"
+    },
+    {
+      "from": "c_0_stairs",
+      "to": "c_0_018",
+      "weight": 16.0,
+      "type": "corridor"
+    },
+    {
+      "from": "c_0_stairs",
+      "to": "c_1_stairs",
+      "weight": 15.0,
+      "type": "stairs"
+    },
+    {
+      "from": "c_0_elevator",
+      "to": "c_1_elevator",
+      "weight": 10.0,
+      "type": "elevator"
+    },
+    {
+      "from": "c_0_staff_elevator",
+      "to": "c_1_staff_elevator",
+      "weight": 10.0,
+      "type": "staffElevator"
+    },
+    {
+      "from": "c_1_sekreterya",
+      "to": "c_1_stairs",
+      "weight": 11.0,
+      "type": "corridor"
+    },
+    {
+      "from": "c_1_sekreterya",
+      "to": "c_1_elevator",
+      "weight": 12.0,
+      "type": "corridor"
+    },
+    {
+      "from": "c_1_stairs",
+      "to": "c_1_elevator",
+      "weight": 8.0,
+      "type": "corridor"
+    },
+    {
+      "from": "c_1_elevator",
+      "to": "c_1_staff_elevator",
+      "weight": 9.0,
+      "type": "corridor"
+    },
+    {
+      "from": "c_1_elevator",
+      "to": "c_1_106",
+      "weight": 14.0,
+      "type": "corridor"
+    },
+    {
+      "from": "c_1_stairs",
+      "to": "c_1_106",
+      "weight": 16.0,
+      "type": "corridor"
+    },
+    {
+      "from": "d_0_entrance",
+      "to": "d_0_006",
+      "weight": 18.0,
+      "type": "corridor"
+    }
+  ]
+}
